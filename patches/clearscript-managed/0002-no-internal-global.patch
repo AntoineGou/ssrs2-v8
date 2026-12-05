@@ -186,7 +186,7 @@ index 9f65c11d..3151748e 100644
 +
 +})(this);
 diff --git a/ClearScript/V8/V8ScriptEngine.cs b/ClearScript/V8/V8ScriptEngine.cs
-index 0def1275..20e7132a 100644
+index 0def1275..4bd78514 100644
 --- a/ClearScript/V8/V8ScriptEngine.cs
 +++ b/ClearScript/V8/V8ScriptEngine.cs
 @@ -243,7 +243,18 @@ namespace Microsoft.ClearScript.V8
@@ -230,3 +230,13 @@ index 0def1275..20e7132a 100644
                  },
                  (self: this, command)
              );
+@@ -2010,6 +2020,9 @@ namespace Microsoft.ClearScript.V8
+                 {
+                     base.Dispose(true);
+ 
++                    // SSRS2: the internal object the engine holds (its handle kept the context alive until .NET
++                    // collected the item, after the engine was disposed)
++                    ((IDisposable)EngineInternal).Dispose();
+                     ((IDisposable)script).Dispose();
+                     proxy.Dispose();
+ 
