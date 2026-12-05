@@ -24,7 +24,13 @@ the script changes in every source, `patches/clearscript-managed` changes:
   into memory at each process's start, is neither referenced nor shipped;
 - a compiled script's digest is worked out only for a CommonJS module, the one kind of document that reads it
   (ClearScript hashed every script's whole text at each compile);
-- two parameters marked `scoped`, which the compiler's by-reference rules ask for when the target is .NET 7 or later.
+- two parameters marked `scoped`, which the compiler's by-reference rules ask for when the target is .NET 7 or later;
+- no internal global (`0002-no-internal-global.patch`): ClearScript's init script defined
+  `EngineInternal` on every context's global object, not configurable, where every script saw it; its object is now
+  the init script's result, held by the managed engine. The native library still reads it by that name, once a
+  context, the first time it needs it, and keeps it: the engine has it read at once (it takes a generator object, which
+  is such a time) and deletes the global before any other script runs. `ExecuteCommand` reaches it through the held
+  object. The init script is strict, so no script gets one of its functions as a caller or from a stack trace.
 
 The assemblies are not strong-named. The version they and the libraries state stays ClearScript's, 7.5.1.1: the
 managed side checks the library's against its own. The workflow's tests load each library through these assemblies.

@@ -124,6 +124,8 @@ var sideBySide = RuntimesSideBySide.Check();
 Console.WriteLine($"runtimes side by side: {sideBySide}");
 var creatorWorkers = CreatorWorkers.Check();
 Console.WriteLine($"creator workers: {creatorWorkers}");
+var noInternalGlobal = NoInternalGlobals.Check();
+Console.WriteLine($"no internal global: {noInternalGlobal}");
 if (answer == expected && offset == 0 && calls == HostCalls.Expected && modules == Modules.Expected && microtasks == Microtasks.Expected && realms == CreationContexts.Expected
     && scheduled == ImportSchedulers.Expected && heap == HeapLimits.Expected && referrer == KeptReferrers.Expected && codeLike == CodeLikes.Expected && undetectable == Undetectables.Expected && noReferrer == NoReferrers.Expected && incumbent == Incumbents.Expected
     && evalCallers == EvalCallers.Expected && links == ContextLinks.Expected && wasmMemory == WasmMemoryLimits.Expected
@@ -138,8 +140,8 @@ if (answer == expected && offset == 0 && calls == HostCalls.Expected && modules 
     && recording == RecordingFunctions.Expected && directInPlace == DirectCallsInPlace.Expected && typedCalls == TypedCalls.Expected
     && watched == WatchedObjects.Expected && arenaLimits == ArenaLimits.Expected && collectOnce == CollectOnce.Expected
     && pageEnvironment == PageEnvironment.Expected && isolateLifetimes == IsolateLifetimes.Expected && sideBySide == RuntimesSideBySide.Expected
-    && creatorWorkers == CreatorWorkers.Expected) return 0;
-Console.Error.WriteLine($"expected:\n{expected}\ntime zone offset 0\nhost calls: {HostCalls.Expected}\nmodules: {Modules.Expected}\nmicrotasks: {Microtasks.Expected}\ncreation contexts: {CreationContexts.Expected}\nimport scheduler: {ImportSchedulers.Expected}\nheap limit: {HeapLimits.Expected}\nkept referrer: {KeptReferrers.Expected}\ncode-like: {CodeLikes.Expected}\nundetectable: {Undetectables.Expected}\nno referrer: {NoReferrers.Expected}\nincumbent: {Incumbents.Expected}\neval callers: {EvalCallers.Expected}\ncontext links: {ContextLinks.Expected}\nwasm memory limit: {WasmMemoryLimits.Expected}\ncode generation check: {CodeGenChecks.Expected}\nentry context: {EntryContexts.Expected}\nimmutable global prototype: {ImmutableGlobals.Expected}\nimmutable prototype: {ImmutablePrototypes.Expected}\ninterceptors: {InterceptorObjects.Expected}\nprototype setup: {PrototypeSetups.Expected}\nfunction script id: {FunctionScriptIds.Expected}\nstring arena: {StringArenas.Expected}\nhandles and calls: {HandlesAndCalls.Expected}\ninterceptor tables: {InterceptorTables.Expected}\ninterceptor table guards: {InterceptorTableGuards.Expected}\ncode generation host check: {CodeGenHostChecks.Expected}\ncode-like sources: {CodeLikeSources.Expected}\ncalls in a context: {CallsInContext.Expected}\nimmutable prototype by handle: {ImmutablePrototypesByHandle.Expected}\nproxy kind and target: {ProxyKinds.Expected}\nimport host scheduler: {ImportHostSchedulers.Expected}\nnamed host interceptors: {NamedHostInterceptors.Expected}\ntable queries: {TableQueries.Expected}\nsecurity tokens: {SecurityTokens.Expected}\ncode-like objects: {CodeLikeObjects.Expected}\nsealed read-only space: {SealedReadOnlySpace.Expected}\nrecording functions: {RecordingFunctions.Expected}\ndirect calls in place: {DirectCallsInPlace.Expected}\ntyped calls: {TypedCalls.Expected}\nwatched objects: {WatchedObjects.Expected}\nstring arena limits: {ArenaLimits.Expected}\ncollect once: {CollectOnce.Expected}\npage environment: {PageEnvironment.Expected}\nisolate lifetimes: {IsolateLifetimes.Expected}\nruntimes side by side: {RuntimesSideBySide.Expected}\ncreator workers: {CreatorWorkers.Expected}");
+    && creatorWorkers == CreatorWorkers.Expected && noInternalGlobal == NoInternalGlobals.Expected) return 0;
+Console.Error.WriteLine($"expected:\n{expected}\ntime zone offset 0\nhost calls: {HostCalls.Expected}\nmodules: {Modules.Expected}\nmicrotasks: {Microtasks.Expected}\ncreation contexts: {CreationContexts.Expected}\nimport scheduler: {ImportSchedulers.Expected}\nheap limit: {HeapLimits.Expected}\nkept referrer: {KeptReferrers.Expected}\ncode-like: {CodeLikes.Expected}\nundetectable: {Undetectables.Expected}\nno referrer: {NoReferrers.Expected}\nincumbent: {Incumbents.Expected}\neval callers: {EvalCallers.Expected}\ncontext links: {ContextLinks.Expected}\nwasm memory limit: {WasmMemoryLimits.Expected}\ncode generation check: {CodeGenChecks.Expected}\nentry context: {EntryContexts.Expected}\nimmutable global prototype: {ImmutableGlobals.Expected}\nimmutable prototype: {ImmutablePrototypes.Expected}\ninterceptors: {InterceptorObjects.Expected}\nprototype setup: {PrototypeSetups.Expected}\nfunction script id: {FunctionScriptIds.Expected}\nstring arena: {StringArenas.Expected}\nhandles and calls: {HandlesAndCalls.Expected}\ninterceptor tables: {InterceptorTables.Expected}\ninterceptor table guards: {InterceptorTableGuards.Expected}\ncode generation host check: {CodeGenHostChecks.Expected}\ncode-like sources: {CodeLikeSources.Expected}\ncalls in a context: {CallsInContext.Expected}\nimmutable prototype by handle: {ImmutablePrototypesByHandle.Expected}\nproxy kind and target: {ProxyKinds.Expected}\nimport host scheduler: {ImportHostSchedulers.Expected}\nnamed host interceptors: {NamedHostInterceptors.Expected}\ntable queries: {TableQueries.Expected}\nsecurity tokens: {SecurityTokens.Expected}\ncode-like objects: {CodeLikeObjects.Expected}\nsealed read-only space: {SealedReadOnlySpace.Expected}\nrecording functions: {RecordingFunctions.Expected}\ndirect calls in place: {DirectCallsInPlace.Expected}\ntyped calls: {TypedCalls.Expected}\nwatched objects: {WatchedObjects.Expected}\nstring arena limits: {ArenaLimits.Expected}\ncollect once: {CollectOnce.Expected}\npage environment: {PageEnvironment.Expected}\nisolate lifetimes: {IsolateLifetimes.Expected}\nruntimes side by side: {RuntimesSideBySide.Expected}\ncreator workers: {CreatorWorkers.Expected}\nno internal global: {NoInternalGlobals.Expected}");
 return 1;
 
 // patches/clearscript/0012: an import() in code a kept script made (a Function's, here called from the host, outside any
@@ -3201,5 +3203,52 @@ static unsafe class CreatorWorkers
         int size;
         fixed (char* n = "creator.js") fixed (char* c = Script) size = make(n, 10, c, Script.Length, null);
         return size > 0 ? 0 : 2;
+    }
+}
+
+// patches/clearscript-managed/0002: no internal global. ClearScript's init script left `EngineInternal` on every context's
+// global object, where every script saw it; its object is now held by the managed engine. Each context of a runtime
+// (three) answers the three probes as a browser does; the native library's uses of the object still work after the
+// global is gone (it reads the object once, when the engine starts): a generator object and an async one handed to the
+// host, a host list iterated, a host object in JSON.stringify, a module's top-level await, a promise made a task, and
+// ExecuteCommand; and a function the host calls through the object finds no caller and no function in its stack's call
+// sites but its own.
+static class NoInternalGlobals
+{
+    public const string Expected = "undefined false undefined 0|undefined false undefined 0|undefined false undefined 0|Iterator False Iterator True|1,2,3|{\"point\":{\"X\":1,\"Y\":2}}|42|5|42 x number|null function,undefined";
+
+    public static string Check()
+    {
+        var parts = new List<string>();
+        using var runtime = new V8Runtime();
+        for (int i = 0; i < 3; i++)
+        {
+            using var engine = runtime.CreateScriptEngine(V8ScriptEngineFlags.EnableStringifyEnhancements | V8ScriptEngineFlags.EnableTaskPromiseConversion);
+            parts.Add(Convert.ToString(engine.Evaluate("[typeof EngineInternal, 'EngineInternal' in globalThis, String(Object.getOwnPropertyDescriptor(globalThis, 'EngineInternal')), Object.getOwnPropertyNames(globalThis).filter(n => /engine/i.test(n)).length].join(' ')")) ?? "null");
+        }
+        using (var engine = runtime.CreateScriptEngine(V8ScriptEngineFlags.EnableStringifyEnhancements | V8ScriptEngineFlags.EnableTaskPromiseConversion | V8ScriptEngineFlags.EnableDynamicModuleImports))
+        {
+            var generator = (SSRS2.ClearScript.JavaScript.IJavaScriptObject)engine.Evaluate("(function* () { yield 1; })()");
+            var asyncGenerator = (SSRS2.ClearScript.JavaScript.IJavaScriptObject)engine.Evaluate("(async function* () { yield 1; })()");
+            parts.Add($"{generator.Kind} {generator.Flags.HasFlag(SSRS2.ClearScript.JavaScript.JavaScriptObjectFlags.Async)} {asyncGenerator.Kind} {asyncGenerator.Flags.HasFlag(SSRS2.ClearScript.JavaScript.JavaScriptObjectFlags.Async)}");
+            engine.AddHostObject("list", new List<int> { 1, 2, 3 });
+            parts.Add(Convert.ToString(engine.Evaluate("[...list].join()")) ?? "null");
+            engine.AddHostObject("point", new Point { X = 1, Y = 2 });
+            parts.Add(Convert.ToString(engine.Evaluate("JSON.stringify({ point })")) ?? "null");
+            var module = engine.Evaluate(new SSRS2.ClearScript.DocumentInfo("m.js") { Category = SSRS2.ClearScript.JavaScript.ModuleCategory.Standard }, "await Promise.resolve(); import.meta.setResult(42);");
+            parts.Add(module is Task<object> task ? Convert.ToString(task.Result) ?? "null" : "module: " + module);
+            parts.Add(Convert.ToString(((Task<object>)engine.Evaluate("Promise.resolve(5)")).Result)!);
+            parts.Add(engine.ExecuteCommand("var command = 6 * 7; command") + " " + engine.ExecuteCommand("({ toString() { return 'x'; } })") + " " + engine.Evaluate("typeof command"));
+            engine.Execute("var holder = { f: function f() { Error.prepareStackTrace = (e, s) => s.map(c => typeof c.getFunction()).join(); const t = new Error().stack; delete Error.prepareStackTrace; return String(f.caller) + ' ' + t; } };");
+            var f = (ScriptObject)((ScriptObject)engine.Script.holder).GetProperty("f");
+            parts.Add(Convert.ToString(f.Invoke(false)) ?? "null");
+        }
+        return string.Join("|", parts);
+    }
+
+    public class Point
+    {
+        public int X { get; set; }
+        public int Y { get; set; }
     }
 }

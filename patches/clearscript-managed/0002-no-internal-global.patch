@@ -1,0 +1,232 @@
+diff --git a/ClearScript/ScriptEngine.cs b/ClearScript/ScriptEngine.cs
+index 97ac6700..a2f6dd70 100644
+--- a/ClearScript/ScriptEngine.cs
++++ b/ClearScript/ScriptEngine.cs
+@@ -564,6 +564,9 @@ namespace Microsoft.ClearScript
+ 
+         internal ScriptObject EngineInternal => engineInternal ?? (engineInternal = (ScriptObject)Global["EngineInternal"]);
+ 
++        // SSRS2: an engine whose init script hands its internal object to the host, defining no global for it (V8ScriptEngine).
++        private protected void SetEngineInternal(ScriptObject value) => engineInternal = value;
++
+         internal abstract IUniqueNameManager DocumentNameManager { get; }
+ 
+         internal virtual bool EnumerateInstanceMethods => true;
+diff --git a/ClearScript/V8/V8ScriptEngine.InitScript.cs b/ClearScript/V8/V8ScriptEngine.InitScript.cs
+index c9743ad6..0d46bded 100644
+--- a/ClearScript/V8/V8ScriptEngine.InitScript.cs
++++ b/ClearScript/V8/V8ScriptEngine.InitScript.cs
+@@ -14,7 +14,11 @@ namespace Microsoft.ClearScript.V8
+             // Copyright (c) Microsoft Corporation. All rights reserved.
+             // Licensed under the MIT license.
+ 
+-            Object.defineProperty(this, 'EngineInternal', { value: (globalObject => {
++            (globalObject => {
++
++                // SSRS2: strict, so that no script reaches these functions as a caller (Function.prototype.caller,
++                // arguments.callee.caller) or through a stack trace's call sites (getFunction, getThis).
++                'use strict';
+ 
+                 const bind = value => value.bind();
+ 
+@@ -42,28 +46,33 @@ namespace Microsoft.ClearScript.V8
+                 const toJson = globalObject.toJson;
+                 delete globalObject.toJson;
+ 
+-                return Object.freeze({
+-
+-                    commandHolder: {},
++                const savedEval = eval;
+ 
+-                    getCommandResult: bind(value => {
+-                        if ((value === null) || (value === undefined)) {
+-                            return value;
+-                        }
+-                        if (typeof(value.hasOwnProperty) !== 'function') {
+-                            if (value[Symbol.toStringTag] === 'Module') {
+-                                return '[module]';
+-                            }
+-                            return '[external]';
+-                        }
+-                        if (value[isHostObjectKey] === true) {
+-                            return value;
+-                        }
+-                        if (typeof(value.toString) !== 'function') {
+-                            return '[' + typeof(value) + ']';
++                const getCommandResult = value => {
++                    if ((value === null) || (value === undefined)) {
++                        return value;
++                    }
++                    if (typeof(value.hasOwnProperty) !== 'function') {
++                        if (value[Symbol.toStringTag] === 'Module') {
++                            return '[module]';
+                         }
+-                        return value.toString();
+-                    }),
++                        return '[external]';
++                    }
++                    if (value[isHostObjectKey] === true) {
++                        return value;
++                    }
++                    if (typeof(value.toString) !== 'function') {
++                        return '[' + typeof(value) + ']';
++                    }
++                    return value.toString();
++                };
++
++                const engineInternal = Object.freeze({
++
++                    getCommandResult: bind(getCommandResult),
++
++                    // (an indirect eval: the command runs in the global scope, as when it was a global script's own eval)
++                    executeCommand: bind(command => getCommandResult(savedEval(command))),
+ 
+                     strictEquals: bind((left, right) => left === right),
+ 
+@@ -214,7 +223,15 @@ namespace Microsoft.ClearScript.V8
+                     })
+ 
+                 });
+-            })(this) });
++
++                // SSRS2: no internal global. The object is the script's result, held by the managed engine; the native library
++                // reads it by its global name once a context, the first time it needs it, and keeps it: defined here for that read
++                // alone (the managed engine makes it at once, by taking the generator object below), then deleted by the
++                // generator's step, before any other script runs.
++                Object.defineProperty(globalObject, 'EngineInternal', { value: engineInternal, configurable: true });
++                return [engineInternal, (function* () { delete globalObject.EngineInternal; })()];
++
++            })(this);
+ 
+         ";
+     }
+diff --git a/ClearScript/V8/V8ScriptEngine.InitScript.js b/ClearScript/V8/V8ScriptEngine.InitScript.js
+index 9f65c11d..3151748e 100644
+--- a/ClearScript/V8/V8ScriptEngine.InitScript.js
++++ b/ClearScript/V8/V8ScriptEngine.InitScript.js
+@@ -1,7 +1,11 @@
+ ﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+ // Licensed under the MIT license.
+ 
+-Object.defineProperty(this, 'EngineInternal', { value: (globalObject => {
++(globalObject => {
++
++    // SSRS2: strict, so that no script reaches these functions as a caller (Function.prototype.caller,
++    // arguments.callee.caller) or through a stack trace's call sites (getFunction, getThis).
++    'use strict';
+ 
+     const bind = value => value.bind();
+ 
+@@ -29,28 +33,33 @@ Object.defineProperty(this, 'EngineInternal', { value: (globalObject => {
+     const toJson = globalObject.toJson;
+     delete globalObject.toJson;
+ 
+-    return Object.freeze({
+-
+-        commandHolder: {},
++    const savedEval = eval;
+ 
+-        getCommandResult: bind(value => {
+-            if ((value === null) || (value === undefined)) {
+-                return value;
+-            }
+-            if (typeof(value.hasOwnProperty) !== 'function') {
+-                if (value[Symbol.toStringTag] === 'Module') {
+-                    return '[module]';
+-                }
+-                return '[external]';
+-            }
+-            if (value[isHostObjectKey] === true) {
+-                return value;
+-            }
+-            if (typeof(value.toString) !== 'function') {
+-                return '[' + typeof(value) + ']';
++    const getCommandResult = value => {
++        if ((value === null) || (value === undefined)) {
++            return value;
++        }
++        if (typeof(value.hasOwnProperty) !== 'function') {
++            if (value[Symbol.toStringTag] === 'Module') {
++                return '[module]';
+             }
+-            return value.toString();
+-        }),
++            return '[external]';
++        }
++        if (value[isHostObjectKey] === true) {
++            return value;
++        }
++        if (typeof(value.toString) !== 'function') {
++            return '[' + typeof(value) + ']';
++        }
++        return value.toString();
++    };
++
++    const engineInternal = Object.freeze({
++
++        getCommandResult: bind(getCommandResult),
++
++        // (an indirect eval: the command runs in the global scope, as when it was a global script's own eval)
++        executeCommand: bind(command => getCommandResult(savedEval(command))),
+ 
+         strictEquals: bind((left, right) => left === right),
+ 
+@@ -201,4 +210,12 @@ Object.defineProperty(this, 'EngineInternal', { value: (globalObject => {
+         })
+ 
+     });
+-})(this) });
++
++    // SSRS2: no internal global. The object is the script's result, held by the managed engine; the native library
++    // reads it by its global name once a context, the first time it needs it, and keeps it: defined here for that read
++    // alone (the managed engine makes it at once, by taking the generator object below), then deleted by the
++    // generator's step, before any other script runs.
++    Object.defineProperty(globalObject, 'EngineInternal', { value: engineInternal, configurable: true });
++    return [engineInternal, (function* () { delete globalObject.EngineInternal; })()];
++
++})(this);
+diff --git a/ClearScript/V8/V8ScriptEngine.cs b/ClearScript/V8/V8ScriptEngine.cs
+index 0def1275..20e7132a 100644
+--- a/ClearScript/V8/V8ScriptEngine.cs
++++ b/ClearScript/V8/V8ScriptEngine.cs
+@@ -243,7 +243,18 @@ namespace Microsoft.ClearScript.V8
+                 script.SetProperty("toJson", new Func<object, object, string>(new JsonHelper(this).ToJson));
+             }
+ 
+-            Execute(initScriptInfo, initScript);
++            // SSRS2: the init script's internal object is its result, held here; no global is left for it. Its result is
++            // the object and a generator object: taking the latter makes the native library read the object by its
++            // global name (it does so once a context, the first time it needs it, and keeps it), and its step deletes
++            // that global.
++            using (var init = (V8ScriptItem)Evaluate(initScriptInfo, initScript))
++            {
++                SetEngineInternal((ScriptObject)init[0]);
++                using (var unpublish = (V8ScriptItem)init[1])
++                {
++                    unpublish.InvokeMethod("next");
++                }
++            }
+ 
+             if (flags.HasAllFlags(V8ScriptEngineFlags.EnableDebugging | V8ScriptEngineFlags.AwaitDebuggerAndPauseOnStart))
+             {
+@@ -1176,7 +1187,6 @@ namespace Microsoft.ClearScript.V8
+             }
+         }
+ 
+-        private string BaseExecuteCommand(string command) => base.ExecuteCommand(command);
+ 
+         // ReSharper disable ParameterHidesMember
+ 
+@@ -1542,9 +1552,9 @@ namespace Microsoft.ClearScript.V8
+             return ScriptInvoke(
+                 static ctx =>
+                 {
+-                    var commandHolder = (ScriptObject)ctx.self.EngineInternal.GetProperty("commandHolder");
+-                    commandHolder.SetProperty("command", ctx.command);
+-                    return ctx.self.BaseExecuteCommand("EngineInternal.getCommandResult(eval(EngineInternal.commandHolder.command))");
++                    // SSRS2: through the engine's internal object, which no global names
++                    var v8Internal = (V8ScriptItem)ctx.self.EngineInternal;
++                    return ctx.self.GetCommandResultString(v8Internal.InvokeMethod(false, "executeCommand", ctx.command));
+                 },
+                 (self: this, command)
+             );
