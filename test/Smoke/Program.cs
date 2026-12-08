@@ -133,6 +133,8 @@ var queried = QueryObjects.Check(Directory.GetFiles(AppContext.BaseDirectory, "S
 Console.WriteLine($"query objects: {queried}");
 var thrownSymbols = ThrownSymbols.Check();
 Console.WriteLine($"thrown symbol: {thrownSymbols}");
+var members = GlobalMembers.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First());
+Console.WriteLine($"global members: {members}");
 if (answer == expected && offset == 0 && calls == HostCalls.Expected && modules == Modules.Expected && microtasks == Microtasks.Expected && realms == CreationContexts.Expected
     && scheduled == ImportSchedulers.Expected && heap == HeapLimits.Expected && referrer == KeptReferrers.Expected && codeLike == CodeLikes.Expected && undetectable == Undetectables.Expected && noReferrer == NoReferrers.Expected && incumbent == Incumbents.Expected
     && evalCallers == EvalCallers.Expected && links == ContextLinks.Expected && wasmMemory == WasmMemoryLimits.Expected
@@ -148,8 +150,8 @@ if (answer == expected && offset == 0 && calls == HostCalls.Expected && modules 
     && watched == WatchedObjects.Expected && arenaLimits == ArenaLimits.Expected && collectOnce == CollectOnce.Expected
     && pageEnvironment == PageEnvironment.Expected && isolateLifetimes == IsolateLifetimes.Expected && sideBySide == RuntimesSideBySide.Expected
     && creatorWorkers == CreatorWorkers.Expected && noInternalGlobal == NoInternalGlobals.Expected
-    && clockCells == ClockCells.Expected && queried == QueryObjects.Expected && thrownSymbols == ThrownSymbols.Expected) return 0;
-Console.Error.WriteLine($"expected:\n{expected}\ntime zone offset 0\nhost calls: {HostCalls.Expected}\nmodules: {Modules.Expected}\nmicrotasks: {Microtasks.Expected}\ncreation contexts: {CreationContexts.Expected}\nimport scheduler: {ImportSchedulers.Expected}\nheap limit: {HeapLimits.Expected}\nkept referrer: {KeptReferrers.Expected}\ncode-like: {CodeLikes.Expected}\nundetectable: {Undetectables.Expected}\nno referrer: {NoReferrers.Expected}\nincumbent: {Incumbents.Expected}\neval callers: {EvalCallers.Expected}\ncontext links: {ContextLinks.Expected}\nwasm memory limit: {WasmMemoryLimits.Expected}\ncode generation check: {CodeGenChecks.Expected}\nentry context: {EntryContexts.Expected}\nimmutable global prototype: {ImmutableGlobals.Expected}\nimmutable prototype: {ImmutablePrototypes.Expected}\ninterceptors: {InterceptorObjects.Expected}\nprototype setup: {PrototypeSetups.Expected}\nfunction script id: {FunctionScriptIds.Expected}\nstring arena: {StringArenas.Expected}\nhandles and calls: {HandlesAndCalls.Expected}\ninterceptor tables: {InterceptorTables.Expected}\ninterceptor table guards: {InterceptorTableGuards.Expected}\ncode generation host check: {CodeGenHostChecks.Expected}\ncode-like sources: {CodeLikeSources.Expected}\ncalls in a context: {CallsInContext.Expected}\nimmutable prototype by handle: {ImmutablePrototypesByHandle.Expected}\nproxy kind and target: {ProxyKinds.Expected}\nimport host scheduler: {ImportHostSchedulers.Expected}\nnamed host interceptors: {NamedHostInterceptors.Expected}\ntable queries: {TableQueries.Expected}\nsecurity tokens: {SecurityTokens.Expected}\ncode-like objects: {CodeLikeObjects.Expected}\nsealed read-only space: {SealedReadOnlySpace.Expected}\nrecording functions: {RecordingFunctions.Expected}\ndirect calls in place: {DirectCallsInPlace.Expected}\ntyped calls: {TypedCalls.Expected}\nwatched objects: {WatchedObjects.Expected}\nstring arena limits: {ArenaLimits.Expected}\ncollect once: {CollectOnce.Expected}\npage environment: {PageEnvironment.Expected}\nisolate lifetimes: {IsolateLifetimes.Expected}\nruntimes side by side: {RuntimesSideBySide.Expected}\ncreator workers: {CreatorWorkers.Expected}\nno internal global: {NoInternalGlobals.Expected}\nclock cells: {ClockCells.Expected}\nquery objects: {QueryObjects.Expected}\nthrown symbol: {ThrownSymbols.Expected}");
+    && clockCells == ClockCells.Expected && queried == QueryObjects.Expected && thrownSymbols == ThrownSymbols.Expected && members == GlobalMembers.Expected) return 0;
+Console.Error.WriteLine($"expected:\n{expected}\ntime zone offset 0\nhost calls: {HostCalls.Expected}\nmodules: {Modules.Expected}\nmicrotasks: {Microtasks.Expected}\ncreation contexts: {CreationContexts.Expected}\nimport scheduler: {ImportSchedulers.Expected}\nheap limit: {HeapLimits.Expected}\nkept referrer: {KeptReferrers.Expected}\ncode-like: {CodeLikes.Expected}\nundetectable: {Undetectables.Expected}\nno referrer: {NoReferrers.Expected}\nincumbent: {Incumbents.Expected}\neval callers: {EvalCallers.Expected}\ncontext links: {ContextLinks.Expected}\nwasm memory limit: {WasmMemoryLimits.Expected}\ncode generation check: {CodeGenChecks.Expected}\nentry context: {EntryContexts.Expected}\nimmutable global prototype: {ImmutableGlobals.Expected}\nimmutable prototype: {ImmutablePrototypes.Expected}\ninterceptors: {InterceptorObjects.Expected}\nprototype setup: {PrototypeSetups.Expected}\nfunction script id: {FunctionScriptIds.Expected}\nstring arena: {StringArenas.Expected}\nhandles and calls: {HandlesAndCalls.Expected}\ninterceptor tables: {InterceptorTables.Expected}\ninterceptor table guards: {InterceptorTableGuards.Expected}\ncode generation host check: {CodeGenHostChecks.Expected}\ncode-like sources: {CodeLikeSources.Expected}\ncalls in a context: {CallsInContext.Expected}\nimmutable prototype by handle: {ImmutablePrototypesByHandle.Expected}\nproxy kind and target: {ProxyKinds.Expected}\nimport host scheduler: {ImportHostSchedulers.Expected}\nnamed host interceptors: {NamedHostInterceptors.Expected}\ntable queries: {TableQueries.Expected}\nsecurity tokens: {SecurityTokens.Expected}\ncode-like objects: {CodeLikeObjects.Expected}\nsealed read-only space: {SealedReadOnlySpace.Expected}\nrecording functions: {RecordingFunctions.Expected}\ndirect calls in place: {DirectCallsInPlace.Expected}\ntyped calls: {TypedCalls.Expected}\nwatched objects: {WatchedObjects.Expected}\nstring arena limits: {ArenaLimits.Expected}\ncollect once: {CollectOnce.Expected}\npage environment: {PageEnvironment.Expected}\nisolate lifetimes: {IsolateLifetimes.Expected}\nruntimes side by side: {RuntimesSideBySide.Expected}\ncreator workers: {CreatorWorkers.Expected}\nno internal global: {NoInternalGlobals.Expected}\nclock cells: {ClockCells.Expected}\nquery objects: {QueryObjects.Expected}\nthrown symbol: {ThrownSymbols.Expected}\nglobal members: {GlobalMembers.Expected}");
 return 1;
 
 // patches/clearscript/0012: an import() in code a kept script made (a Function's, here called from the host, outside any
@@ -3439,6 +3441,93 @@ static unsafe class ThrownSymbols
             Thrown(() => engine.Execute("throw 'x';"), "h[2]"),
             Thrown(() => engine.Execute("throw undefined;"), "h[2]"),
         };
+        return string.Join(":", results);
+    }
+}
+
+// patches/clearscript/0059: Ssrs2_AddGlobalMembers(context, object) makes the object under a handle of a context's table
+// one of the context's global members, as AddHostObject with HostItemFlags.GlobalMembers makes a host object one, but a
+// script object and without a global property for it. Checked with toy values: a plain object's own name and index read
+// through the global (bare and as properties, in and enumerated), no global property named for it; an interceptor
+// object's (0023, indexed) indices answered by its handler, its last one past them absent, listed with the global's
+// keys; a strict script's assignment to an undeclared name still a ReferenceError; the other context untouched; and the
+// refusals (-1): a handle that holds a number, a number that names no context, and a call from outside any script.
+// (2026-12-08: a window's indices answered by the global itself, which an object on its prototype chain cannot do
+// without the receiver V8 gives no interceptor; Puppeteer's page.evaluate "use strict" test.)
+// Its get-only members, Ssrs2_AddGlobalGetter(context, object) (2026-12-08, the same day): an object whose names the
+// global's named getter alone reads. Checked: a name a non-masking interceptor object on the global's prototype chain
+// answers too, read by a function 3,000 times (V8 ended a cached load at the global's own interceptor: undefined from
+// the tenth call), found by `in` through that object only, no own property of the global (hasOwnProperty, descriptor,
+// keys), a store defining it on the global; and the refusal (-1) of a handle that holds a number.
+static unsafe class GlobalMembers
+{
+    public const string Expected = "1 plain 7 true true 2:1 w0 w1 undefined true false 0,1 true:placed 1 3000 true false,undefined,false,true mine true -1:undefined false:-1 -1 -1";
+
+    public static string Check(string library)
+    {
+        var handle = NativeLibrary.Load(library);
+        bool Export(string name, int bytes, out nint export) =>
+            NativeLibrary.TryGetExport(handle, name, out export) || NativeLibrary.TryGetExport(handle, "_" + name + "@" + bytes, out export);
+        if (!Export("Ssrs2_InstallHandles", 8, out var handlesExport) || !Export("Ssrs2_InstallInterceptors", 8, out var interceptorsExport)
+            || !Export("Ssrs2_AddGlobalMembers", 8, out var addExport) || !Export("Ssrs2_AddGlobalGetter", 8, out var getterExport)) return "export missing";
+        var getter = (delegate* unmanaged[Stdcall]<int, int, int>)getterExport;
+        var handles = (delegate* unmanaged[Stdcall]<byte*, byte*, int>)handlesExport;
+        var interceptors = (delegate* unmanaged[Stdcall]<byte*, byte*, int>)interceptorsExport;
+        var add = (delegate* unmanaged[Stdcall]<int, int, int>)addExport;
+
+        using var runtime = new V8Runtime();
+        using var first = runtime.CreateScriptEngine();
+        using var second = runtime.CreateScriptEngine();
+        Func<bool> install = () =>
+        {
+            fixed (byte* holder = "__toy\0"u8, table = "handles\0"u8, factory = "factory\0"u8)
+                return handles(holder, table) == 1 && interceptors(holder, factory) == 1;
+        };
+        first.AddHostObject("install", install);
+        second.AddHostObject("install", install);
+        first.AddHostObject("add", new Func<int, int>(h => add(0, h)));
+        first.AddHostObject("getter", new Func<int, int>(h => getter(0, h)));
+        first.AddHostObject("refused", new Func<string>(() => string.Join(" ", add(0, 6), add(int.MaxValue, 3))));
+        var results = new List<string>();
+        results.Add((string)first.Evaluate("""
+            install();
+            const h = __toy.handles;
+            h[3] = { tool: 'plain', 7: 7 }; h[6] = 5;
+            const before = Object.getOwnPropertyNames(globalThis).length;
+            const added = add(3);
+            // (its own name and index through the global; no property of the global named for the object; listed)
+            [added, tool, globalThis[7], 'tool' in globalThis, Object.keys(globalThis).includes('tool'),
+              Object.getOwnPropertyNames(globalThis).length - before].join(' ')
+            """));
+        results.Add((string)first.Evaluate("""
+            const windows = __toy.factory({
+              get(o, i) { return i < 2 ? 'w' + i : undefined; },
+              has(o, i) { return i < 2 ? 1 : undefined; },
+              ownKeys(o, indexed) { return indexed ? [0, 1] : []; },
+            }, 1)(null);
+            __toy.handles[4] = windows;
+            const second = add(4);
+            const strict = (function () { 'use strict'; try { undeclared = 1; return false; } catch (e) { return e instanceof ReferenceError; } })();
+            [second, globalThis[0], globalThis[1], String(globalThis[2]), 1 in globalThis, 2 in globalThis,
+              Object.keys(globalThis).filter(k => k === '0' || k === '1').join(','), strict].join(' ')
+            """));
+        results.Add((string)first.Evaluate("""
+            const chain = __toy.factory({ get(o, k) { return k === 'named' || k === 'deep' ? k + '!' : undefined; }, has(o, k) { return k === 'named' || k === 'deep' ? 2 : undefined; } }, 2 | 8)(Object.prototype);
+            let placed = 'placed';
+            try { Object.setPrototypeOf(globalThis, chain); } catch (e) { placed = e.constructor.name; }
+            const names = __toy.factory({ get(o, k) { return k === 'named' ? 'got' : undefined; } }, 2)(null);
+            __toy.handles[5] = names;
+            const third = getter(5);
+            const read = () => named, deep = () => typeof deep2 === 'undefined' ? globalThis.deep : 0;
+            let n = 0; for (let i = 0; i < 3000 && read() === 'got'; i++) n++;
+            let m = 0; for (let i = 0; i < 3000 && deep() === 'deep!'; i++) m++;
+            const own = [globalThis.hasOwnProperty('named'), String(Object.getOwnPropertyDescriptor(globalThis, 'named')), Object.keys(globalThis).includes('named'), 'named' in globalThis].join(',');
+            named = 'mine';
+            // (m: a name the chain's interceptor alone answers stops short of 3,000, V8's own limit the getter is for)
+            [placed, third, n, m < 3000, own, read(), globalThis.hasOwnProperty('named'), getter(6)].join(' ')
+            """));
+        results.Add((string)second.Evaluate("install(); [String(globalThis[0]), 'tool' in globalThis].join(' ')"));
+        results.Add(first.Evaluate("refused()") + " " + add(0, 3));
         return string.Join(":", results);
     }
 }

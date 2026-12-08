@@ -356,6 +356,20 @@ unrecognized value was thrown and not caught") and was exported as undefined; it
 what was thrown. Any other value is answered as before. `test/Smoke` throws Symbols with and without a description from
 a script and from a module, and a string and undefined, which are answered as before and leave index 2 as it was.
 
+`0059-global-members.patch`: `Ssrs2_AddGlobalMembers(context, object)` makes the object under a handle one of the
+context's global members, as ClearScript's `HostItemFlags.GlobalMembers` makes a host object one, but a script object
+and with no global property named for it: the global's own interceptors ask its names and indices (an interceptor
+object's, 0023, are answered by its handler) and list its keys with the global's. A host answers a window's indices so
+from the global itself: an object on the global's prototype chain cannot, as V8 15.6 gives an interceptor no receiver,
+and a Proxy there makes a strict script's assignment to an undeclared name define it (V8 asks the chain's `set` before
+it throws the ReferenceError). Its get-only twin, `Ssrs2_AddGlobalGetter(context, object)`: an object that the global's
+named getter alone reads, never its query, setter, deleter or enumerator, so that its names are read through the global,
+a load V8's inline cache keeps included, and are no own properties of it (V8 ends a cached load at the first non-masking
+named interceptor that does not answer: the global's own). `test/Smoke` reads, lists and misses a plain object's and an
+interceptor object's members through the global, still throws a strict assignment's ReferenceError, leaves another
+context untouched, reads a get-only name 3,000 times from one function, finds it no own property of the global, and
+checks the refusals.
+
 V8 is built with ClearScript's settings and `v8_disallow_js_in_api_interrupts_is_checked=false` (ClearScript runs V8's
 nestable tasks and its own calls from its interrupt callback). Apart from local time, the changes keep the language's answers: `test/Smoke`
 checks a set of them against Node's on every platform, and SSRS2's output matched the one with ClearScript's own library
