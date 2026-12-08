@@ -350,6 +350,12 @@ feedback first, as for the inspector's query: code runs cold for a while after. 
 instances (a subclass's and its prototype among them, as the inspector counts them) before and after some are dropped,
 none of another context, and the refusals.
 
+`0058-thrown-symbol.patch`: a Symbol thrown and not caught had no text (ToString of a Symbol throws: "Unknown error; an
+unrecognized value was thrown and not caught") and was exported as undefined; its text is now `String(symbol)`'s
+("Symbol(s)") and the Symbol itself is left at index 2 of the context's handle table, where a failed `Ssrs2_Call` leaves
+what was thrown. Any other value is answered as before. `test/Smoke` throws Symbols with and without a description from
+a script and from a module, and a string and undefined, which are answered as before and leave index 2 as it was.
+
 V8 is built with ClearScript's settings and `v8_disallow_js_in_api_interrupts_is_checked=false` (ClearScript runs V8's
 nestable tasks and its own calls from its interrupt callback). Apart from local time, the changes keep the language's answers: `test/Smoke`
 checks a set of them against Node's on every platform, and SSRS2's output matched the one with ClearScript's own library

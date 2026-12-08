@@ -5,8 +5,9 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using SSRS2.ClearScript;
+using SSRS2.ClearScript.JavaScript;
 using SSRS2.ClearScript.V8;
+using SSRS2.ClearScript;
 
 // (ClearScript loads its library from the app's folder on .NET)
 foreach (var library in Directory.GetFiles(args[0], "SSRS2.ClearScriptV8.*"))
@@ -130,6 +131,8 @@ var clockCells = ClockCells.Check(Directory.GetFiles(AppContext.BaseDirectory, "
 Console.WriteLine($"clock cells: {clockCells}");
 var queried = QueryObjects.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First());
 Console.WriteLine($"query objects: {queried}");
+var thrownSymbols = ThrownSymbols.Check();
+Console.WriteLine($"thrown symbol: {thrownSymbols}");
 if (answer == expected && offset == 0 && calls == HostCalls.Expected && modules == Modules.Expected && microtasks == Microtasks.Expected && realms == CreationContexts.Expected
     && scheduled == ImportSchedulers.Expected && heap == HeapLimits.Expected && referrer == KeptReferrers.Expected && codeLike == CodeLikes.Expected && undetectable == Undetectables.Expected && noReferrer == NoReferrers.Expected && incumbent == Incumbents.Expected
     && evalCallers == EvalCallers.Expected && links == ContextLinks.Expected && wasmMemory == WasmMemoryLimits.Expected
@@ -145,8 +148,8 @@ if (answer == expected && offset == 0 && calls == HostCalls.Expected && modules 
     && watched == WatchedObjects.Expected && arenaLimits == ArenaLimits.Expected && collectOnce == CollectOnce.Expected
     && pageEnvironment == PageEnvironment.Expected && isolateLifetimes == IsolateLifetimes.Expected && sideBySide == RuntimesSideBySide.Expected
     && creatorWorkers == CreatorWorkers.Expected && noInternalGlobal == NoInternalGlobals.Expected
-    && clockCells == ClockCells.Expected && queried == QueryObjects.Expected) return 0;
-Console.Error.WriteLine($"expected:\n{expected}\ntime zone offset 0\nhost calls: {HostCalls.Expected}\nmodules: {Modules.Expected}\nmicrotasks: {Microtasks.Expected}\ncreation contexts: {CreationContexts.Expected}\nimport scheduler: {ImportSchedulers.Expected}\nheap limit: {HeapLimits.Expected}\nkept referrer: {KeptReferrers.Expected}\ncode-like: {CodeLikes.Expected}\nundetectable: {Undetectables.Expected}\nno referrer: {NoReferrers.Expected}\nincumbent: {Incumbents.Expected}\neval callers: {EvalCallers.Expected}\ncontext links: {ContextLinks.Expected}\nwasm memory limit: {WasmMemoryLimits.Expected}\ncode generation check: {CodeGenChecks.Expected}\nentry context: {EntryContexts.Expected}\nimmutable global prototype: {ImmutableGlobals.Expected}\nimmutable prototype: {ImmutablePrototypes.Expected}\ninterceptors: {InterceptorObjects.Expected}\nprototype setup: {PrototypeSetups.Expected}\nfunction script id: {FunctionScriptIds.Expected}\nstring arena: {StringArenas.Expected}\nhandles and calls: {HandlesAndCalls.Expected}\ninterceptor tables: {InterceptorTables.Expected}\ninterceptor table guards: {InterceptorTableGuards.Expected}\ncode generation host check: {CodeGenHostChecks.Expected}\ncode-like sources: {CodeLikeSources.Expected}\ncalls in a context: {CallsInContext.Expected}\nimmutable prototype by handle: {ImmutablePrototypesByHandle.Expected}\nproxy kind and target: {ProxyKinds.Expected}\nimport host scheduler: {ImportHostSchedulers.Expected}\nnamed host interceptors: {NamedHostInterceptors.Expected}\ntable queries: {TableQueries.Expected}\nsecurity tokens: {SecurityTokens.Expected}\ncode-like objects: {CodeLikeObjects.Expected}\nsealed read-only space: {SealedReadOnlySpace.Expected}\nrecording functions: {RecordingFunctions.Expected}\ndirect calls in place: {DirectCallsInPlace.Expected}\ntyped calls: {TypedCalls.Expected}\nwatched objects: {WatchedObjects.Expected}\nstring arena limits: {ArenaLimits.Expected}\ncollect once: {CollectOnce.Expected}\npage environment: {PageEnvironment.Expected}\nisolate lifetimes: {IsolateLifetimes.Expected}\nruntimes side by side: {RuntimesSideBySide.Expected}\ncreator workers: {CreatorWorkers.Expected}\nno internal global: {NoInternalGlobals.Expected}\nclock cells: {ClockCells.Expected}\nquery objects: {QueryObjects.Expected}");
+    && clockCells == ClockCells.Expected && queried == QueryObjects.Expected && thrownSymbols == ThrownSymbols.Expected) return 0;
+Console.Error.WriteLine($"expected:\n{expected}\ntime zone offset 0\nhost calls: {HostCalls.Expected}\nmodules: {Modules.Expected}\nmicrotasks: {Microtasks.Expected}\ncreation contexts: {CreationContexts.Expected}\nimport scheduler: {ImportSchedulers.Expected}\nheap limit: {HeapLimits.Expected}\nkept referrer: {KeptReferrers.Expected}\ncode-like: {CodeLikes.Expected}\nundetectable: {Undetectables.Expected}\nno referrer: {NoReferrers.Expected}\nincumbent: {Incumbents.Expected}\neval callers: {EvalCallers.Expected}\ncontext links: {ContextLinks.Expected}\nwasm memory limit: {WasmMemoryLimits.Expected}\ncode generation check: {CodeGenChecks.Expected}\nentry context: {EntryContexts.Expected}\nimmutable global prototype: {ImmutableGlobals.Expected}\nimmutable prototype: {ImmutablePrototypes.Expected}\ninterceptors: {InterceptorObjects.Expected}\nprototype setup: {PrototypeSetups.Expected}\nfunction script id: {FunctionScriptIds.Expected}\nstring arena: {StringArenas.Expected}\nhandles and calls: {HandlesAndCalls.Expected}\ninterceptor tables: {InterceptorTables.Expected}\ninterceptor table guards: {InterceptorTableGuards.Expected}\ncode generation host check: {CodeGenHostChecks.Expected}\ncode-like sources: {CodeLikeSources.Expected}\ncalls in a context: {CallsInContext.Expected}\nimmutable prototype by handle: {ImmutablePrototypesByHandle.Expected}\nproxy kind and target: {ProxyKinds.Expected}\nimport host scheduler: {ImportHostSchedulers.Expected}\nnamed host interceptors: {NamedHostInterceptors.Expected}\ntable queries: {TableQueries.Expected}\nsecurity tokens: {SecurityTokens.Expected}\ncode-like objects: {CodeLikeObjects.Expected}\nsealed read-only space: {SealedReadOnlySpace.Expected}\nrecording functions: {RecordingFunctions.Expected}\ndirect calls in place: {DirectCallsInPlace.Expected}\ntyped calls: {TypedCalls.Expected}\nwatched objects: {WatchedObjects.Expected}\nstring arena limits: {ArenaLimits.Expected}\ncollect once: {CollectOnce.Expected}\npage environment: {PageEnvironment.Expected}\nisolate lifetimes: {IsolateLifetimes.Expected}\nruntimes side by side: {RuntimesSideBySide.Expected}\ncreator workers: {CreatorWorkers.Expected}\nno internal global: {NoInternalGlobals.Expected}\nclock cells: {ClockCells.Expected}\nquery objects: {QueryObjects.Expected}\nthrown symbol: {ThrownSymbols.Expected}");
 return 1;
 
 // patches/clearscript/0012: an import() in code a kept script made (a Function's, here called from the host, outside any
@@ -3385,6 +3388,57 @@ static unsafe class QueryObjects
             """));
         results.Add(first.Evaluate("ofSecond()") + " " + second.Evaluate("String(__toy.handles[8].length)"));
         results.Add(first.Evaluate("refused()") + " " + query(0, 3, 8));
+        return string.Join(":", results);
+    }
+}
+
+// patches/clearscript/0058: a Symbol thrown and not caught gives the exception its descriptive string as its message
+// ("Symbol(s)", "Symbol()", as String(symbol) gives it), where it was "Unknown error; an unrecognized value was thrown
+// and not caught", and the Symbol itself is kept at index 2 of the context's handle table (0030), where the host takes
+// the very value from. Checked: a script throwing Symbol('s'), Symbol() and a module throwing Symbol('m'), each message
+// and the symbol at index 2 (the same symbol); a thrown text and a thrown undefined, whose messages are as before and
+// which leave index 2 as it was. (2026-12-08: a page's error event and DevTools' Runtime.exceptionThrown tell a thrown
+// Symbol, which the host could not read.)
+static unsafe class ThrownSymbols
+{
+    public const string Expected = "Symbol(s) true:Symbol() true:Symbol(m) true:x kept:undefined kept";
+
+    public static string Check()
+    {
+        var library = Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First();
+        var handle = NativeLibrary.Load(library);
+        if (!NativeLibrary.TryGetExport(handle, "Ssrs2_InstallHandles", out var handlesExport)
+            && !NativeLibrary.TryGetExport(handle, "_Ssrs2_InstallHandles@8", out handlesExport)) return "export missing";
+        var handles = (delegate* unmanaged[Stdcall]<byte*, byte*, int>)handlesExport;
+
+        using var engine = new V8ScriptEngine();
+        engine.AddHostObject("install", new Func<bool>(() =>
+        {
+            fixed (byte* holder = "__toy\0"u8, table = "handles\0"u8) return handles(holder, table) == 1;
+        }));
+        engine.Execute("install(); globalThis.h = __toy.handles;");
+        string Thrown(Action run, string check)
+        {
+            engine.Execute("h[2] = 'kept';");
+            try
+            {
+                run();
+                return "not thrown";
+            }
+            catch (ScriptEngineException e)
+            {
+                return e.Message + " " + engine.Evaluate(check);
+            }
+        }
+        var results = new List<string>
+        {
+            Thrown(() => engine.Execute("globalThis.s = Symbol('s'); throw s;"), "String(h[2] === s)"),
+            Thrown(() => engine.Execute("globalThis.e = Symbol(); throw e;"), "String(h[2] === e)"),
+            Thrown(() => engine.Execute(new DocumentInfo { Category = ModuleCategory.Standard }, "globalThis.m = Symbol('m'); throw m;"),
+                "String(h[2] === m)"),
+            Thrown(() => engine.Execute("throw 'x';"), "h[2]"),
+            Thrown(() => engine.Execute("throw undefined;"), "h[2]"),
+        };
         return string.Join(":", results);
     }
 }

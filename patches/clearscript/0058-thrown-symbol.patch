@@ -1,0 +1,70 @@
+diff --git a/ClearScriptV8/V8ContextImpl.cpp b/ClearScriptV8/V8ContextImpl.cpp
+--- a/ClearScriptV8/V8ContextImpl.cpp
++++ b/ClearScriptV8/V8ContextImpl.cpp
+@@ -401,6 +401,39 @@
+ 
+ static std::atomic<size_t> s_InstanceCount(0);
+ 
++// SSRS2 (0058): a thrown Symbol's text, where it was thrown with nothing a host could read: ToString of a Symbol
++// throws, so its message was empty ("Unknown error; an unrecognized value was thrown and not caught") and its export
++// undefined (the library exports no Symbol). Its text is now its descriptive string, as String(symbol) gives it
++// ("Symbol(s)", "Symbol()"), and the Symbol itself is kept at index 2 of the context's handle table (0030's place of
++// what was thrown, as a failed Ssrs2_Call leaves it) where the context has one: the host takes the very value from
++// there. Any other value is answered as it is, and nothing is kept for it.
++static v8::Local<v8::Value> Ssrs2ThrownText(v8::Local<v8::Context> hContext, v8::Local<v8::Value> hException)
++{
++    if (hException.IsEmpty() || !hException->IsSymbol())
++    {
++        return hException;
++    }
++    auto isolate = v8::Isolate::GetCurrent();
++    const int kHandlesIndex = 4; // (0030's kSsrs2HandlesIndex)
++    if (hContext->GetNumberOfEmbedderDataFields() > static_cast<uint32_t>(kHandlesIndex))
++    {
++        auto data = hContext->GetEmbedderDataV2(kHandlesIndex);
++        if (!data.IsEmpty() && data->IsValue() && data.As<v8::Value>()->IsArray())
++        {
++            v8::TryCatch tryCatch(isolate);
++            (void)data.As<v8::Array>()->Set(hContext, 2, hException);
++        }
++    }
++    auto hDescription = hException.As<v8::Symbol>()->Description(isolate);
++    auto hText = v8::String::NewFromUtf8Literal(isolate, "Symbol(");
++    if (!hDescription.IsEmpty() && hDescription->IsString())
++    {
++        hText = v8::String::Concat(isolate, hText, hDescription.As<v8::String>());
++    }
++    return v8::String::Concat(isolate, hText, v8::String::NewFromUtf8Literal(isolate, ")"));
++}
++
++
+ //-----------------------------------------------------------------------------
+ 
+ V8ContextImpl::V8ContextImpl(V8IsolateImpl* pIsolateImpl, const StdString& name):
+@@ -932,7 +965,7 @@
+                             throw V8Exception(V8Exception::Type::General, m_Name, CreateStdString(hExceptionObject), CreateStdString(FROM_MAYBE(hExceptionObject->Get(m_hContext, m_hStackKey))), EXECUTION_STARTED, ExportValue(hException), ExportValue(hHostException));
+                         }
+ 
+-                        throw V8Exception(V8Exception::Type::General, m_Name, CreateStdString(hException), StdString(), EXECUTION_STARTED, ExportValue(hException), V8Value(V8Value::Undefined));
++                        throw V8Exception(V8Exception::Type::General, m_Name, CreateStdString(Ssrs2ThrownText(m_hContext, hException)), StdString(), EXECUTION_STARTED, ExportValue(hException), V8Value(V8Value::Undefined)); // SSRS2 (0058)
+                     }
+                 }
+             }
+@@ -1475,7 +1508,7 @@
+                             throw V8Exception(V8Exception::Type::General, m_Name, CreateStdString(hExceptionObject), CreateStdString(FROM_MAYBE(hExceptionObject->Get(m_hContext, m_hStackKey))), EXECUTION_STARTED, ExportValue(hException), ExportValue(hHostException));
+                         }
+ 
+-                        throw V8Exception(V8Exception::Type::General, m_Name, CreateStdString(hException), StdString(), EXECUTION_STARTED, ExportValue(hException), V8Value(V8Value::Undefined));
++                        throw V8Exception(V8Exception::Type::General, m_Name, CreateStdString(Ssrs2ThrownText(m_hContext, hException)), StdString(), EXECUTION_STARTED, ExportValue(hException), V8Value(V8Value::Undefined)); // SSRS2 (0058)
+                     }
+                 }
+             }
+@@ -5335,7 +5368,7 @@
+             constructorName = CreateStdString(hException.As<v8::Object>()->GetConstructorName());
+         }
+ 
+-        auto value = CreateStdString(hException);
++        auto value = CreateStdString(Ssrs2ThrownText(m_hContext, hException)); // SSRS2 (0058)
+         if (value.GetLength() > 0)
+         {
+             message = std::move(value);
