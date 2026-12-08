@@ -1,0 +1,113 @@
+diff --git a/ClearScriptV8/V8SplitProxyNative.cpp b/ClearScriptV8/V8SplitProxyNative.cpp
+--- a/ClearScriptV8/V8SplitProxyNative.cpp
++++ b/ClearScriptV8/V8SplitProxyNative.cpp
+@@ -7183,8 +7183,103 @@
+ NATIVE_ENTRY_POINT(int) Ssrs2_CollectOnce(int32_t on) noexcept
+ {
+     return g_Ssrs2CollectOnce.exchange(on != 0) ? 1 : 0;
++}
++
++//-----------------------------------------------------------------------------
++// SSRS2 (0057): the live objects of a context whose prototype chain holds a given object, as DevTools'
++// Runtime.queryObjects answers them.
++//
++//   int32_t Ssrs2_QueryObjects(int32_t context, int32_t prototype, int32_t into);
++//
++// The prototype is named by its handle in the context's table (0030; the context by its number, 0032, or 0 for the
++// current one). V8 first collects all the garbage it can (only live objects are answered), then walks the heap: an
++// object made in that context (its creation context; not the context's global, not a module namespace) whose prototype
++// chain holds the prototype is one. The chain is read from the objects' maps, as the inspector's query reads it: no
++// trap runs, and a Proxy in a chain ends it there. The objects are left as an array, in heap order, at index `into` of
++// the same table (1 or more, as 0035's target; emptied before the collection, so that what it held is not counted for
++// it), and their count is answered; -1 with no isolate entered on this
++// thread, a number that names no context, a context without a table, a handle that names no object, or `into` below
++// 1. Its cost is a full collection and a heap walk, and V8 clears every function's feedback first (as for the
++// inspector's query): code runs cold for a while after. Threading: the isolate's thread, entered and locked by the
++// caller; no script runs, so it may be called inside a host call.
++//-----------------------------------------------------------------------------
++
++namespace Ssrs2QueryObjects
++{
++    class Predicate final : public v8::QueryObjectPredicate
++    {
++    public:
++        Predicate(v8::Isolate* isolate, v8::Local<v8::Context> context, v8::Local<v8::Object> prototype)
++            : m_isolate(isolate), m_context(context), m_global(context->Global()), m_prototype(prototype)
++        {
++        }
++
++        bool Filter(v8::Local<v8::Object> object) override
++        {
++            if (object->IsModuleNamespaceObject() || object == m_global)
++            {
++                return false;
++            }
++            v8::HandleScope scope(m_isolate);
++            v8::Local<v8::Context> made;
++            if (!object->GetCreationContext(m_isolate).ToLocal(&made) || made != m_context)
++            {
++                return false;
++            }
++            for (auto link = object->GetPrototype(); link->IsObject(); link = link.As<v8::Object>()->GetPrototype())
++            {
++                if (link == m_prototype)
++                {
++                    return true;
++                }
++            }
++            return false;
++        }
++
++    private:
++        v8::Isolate* m_isolate;
++        v8::Local<v8::Context> m_context;
++        v8::Local<v8::Object> m_global;
++        v8::Local<v8::Object> m_prototype;
++    };
+ }
+ 
++NATIVE_ENTRY_POINT(int32_t) Ssrs2_QueryObjects(int32_t context, int32_t prototype, int32_t into) noexcept
++{
++    auto isolate = v8::Isolate::TryGetCurrent();
++    if (isolate == nullptr || into < 1)
++    {
++        return -1;
++    }
++    v8::HandleScope scope(isolate);
++    v8::Local<v8::Context> target;
++    v8::Local<v8::Value> given;
++    if (!Ssrs2Proxies::Value(isolate, context, prototype, &target, &given) || !given->IsObject())
++    {
++        return -1;
++    }
++    v8::Context::Scope contextScope(target);
++    // (what `into` held is let go first: an earlier answer left there, a former query's array among them, would keep its
++    // objects alive through the collection, and they would be counted)
++    if (!Ssrs2HandlePut(target, into, v8::Undefined(isolate)))
++    {
++        return -1;
++    }
++    std::vector<v8::Global<v8::Object>> found;
++    Ssrs2QueryObjects::Predicate predicate(isolate, target, given.As<v8::Object>());
++    isolate->GetHeapProfiler()->QueryObjects(target, &predicate, &found);
++    v8::TryCatch tryCatch(isolate);
++    auto array = v8::Array::New(isolate, static_cast<int>(found.size()));
++    for (size_t i = 0; i < found.size(); i++)
++    {
++        if (!array->CreateDataProperty(target, static_cast<uint32_t>(i), found[i].Get(isolate)).FromMaybe(false))
++        {
++            return -1;
++        }
++    }
++    return Ssrs2HandlePut(target, into, array) ? static_cast<int32_t>(found.size()) : -1;
++}
++
+ #if defined(_M_IX86)
+ #pragma comment(linker, "/EXPORT:Ssrs2_InstallDirectCalls=_Ssrs2_InstallDirectCalls@20")
+ #pragma comment(linker, "/EXPORT:Ssrs2_InstallFastCalls=_Ssrs2_InstallFastCalls@24")
+@@ -7241,4 +7336,5 @@
+ #pragma comment(linker, "/EXPORT:Ssrs2_SetClockCells=_Ssrs2_SetClockCells@12")
+ #pragma comment(linker, "/EXPORT:Ssrs2_ReadClock=_Ssrs2_ReadClock@4")
+ #pragma comment(linker, "/EXPORT:Ssrs2_MonotonicMs=_Ssrs2_MonotonicMs@0")
++#pragma comment(linker, "/EXPORT:Ssrs2_QueryObjects=_Ssrs2_QueryObjects@12")
+ #endif

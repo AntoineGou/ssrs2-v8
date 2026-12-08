@@ -341,6 +341,15 @@ rests, and its scripts' Date reads follow real time from then on, while a page r
 `test/Smoke` reads a virtual clock moved by reads (Date.now, new Date, Date and the host), a real one following time
 waited for, one set ahead going on from there and never back, the time base growing, and the refusals.
 
+`0057-query-objects.patch`: `Ssrs2_QueryObjects(context, prototype, into)` answers the live objects made in a context
+whose prototype chain holds an object, as DevTools' `Runtime.queryObjects` answers them: V8 collects all it can, then
+walks the heap reading chains from the objects' maps (no trap runs; a Proxy ends a chain), leaves the objects as an
+array at index `into` of the context's handle table (0030; emptied before the collection, so that what it held is not
+counted) and answers their count, -1 for a context, table, handle or index that is none. V8 clears every function's
+feedback first, as for the inspector's query: code runs cold for a while after. `test/Smoke` counts a class's live
+instances (a subclass's and its prototype among them, as the inspector counts them) before and after some are dropped,
+none of another context, and the refusals.
+
 V8 is built with ClearScript's settings and `v8_disallow_js_in_api_interrupts_is_checked=false` (ClearScript runs V8's
 nestable tasks and its own calls from its interrupt callback). Apart from local time, the changes keep the language's answers: `test/Smoke`
 checks a set of them against Node's on every platform, and SSRS2's output matched the one with ClearScript's own library
