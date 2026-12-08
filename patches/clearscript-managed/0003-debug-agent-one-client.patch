@@ -1,0 +1,63 @@
+diff --git a/ClearScript/V8/V8DebugAgent.cs b/ClearScript/V8/V8DebugAgent.cs
+index bed9e46..050fe49 100644
+--- a/ClearScript/V8/V8DebugAgent.cs
++++ b/ClearScript/V8/V8DebugAgent.cs
+@@ -28,6 +28,7 @@ namespace Microsoft.ClearScript.V8
+         private readonly IV8DebugListener listener;
+ 
+         private TcpListener tcpListener;
++        private volatile bool stoppedListening; // SSRS2 (managed 0003): V8Settings.DebugAgentOneClient
+         private V8DebugClient activeClient;
+ 
+         private readonly InterlockedOneWayFlag disposedFlag = new();
+@@ -125,7 +126,11 @@ namespace Microsoft.ClearScript.V8
+                     WebContext.CreateAsync(socket).ContinueWith(OnWebContextCreated);
+                 }
+ 
+-                StartAcceptWebClient();
++                // (SSRS2, managed 0003: an agent of one client no longer listens once its client came)
++                if (!stoppedListening)
++                {
++                    StartAcceptWebClient();
++                }
+             }
+         }
+ 
+@@ -273,6 +278,14 @@ namespace Microsoft.ClearScript.V8
+             var client = new V8DebugClient(this, webSocket);
+             if (Interlocked.CompareExchange(ref activeClient, client, null) is null)
+             {
++                // SSRS2 (managed 0003): an agent of one client stops listening as that client connects (the accept
++                // loop ends, its AcceptSocketAsync failing), so no other process on the machine reaches the runtime
++                if (V8Settings.DebugAgentOneClient && tcpListener is not null)
++                {
++                    stoppedListening = true;
++                    MiscHelpers.Try(static tcpListener => tcpListener.Stop(), tcpListener);
++                }
++
+                 listener.ConnectClient();
+                 client.Start();
+                 ThreadPool.QueueUserWorkItem(_ => V8Runtime.OnDebuggerConnected(new V8RuntimeDebuggerEventArgs(name, port)));
+diff --git a/ClearScript/V8/V8Settings.cs b/ClearScript/V8/V8Settings.cs
+index a47ac9f..ff51487 100644
+--- a/ClearScript/V8/V8Settings.cs
++++ b/ClearScript/V8/V8Settings.cs
+@@ -32,6 +32,18 @@ namespace Microsoft.ClearScript.V8
+         [Obsolete("V8 no longer supports Top-Level Await control. The feature is always enabled.")]
+         public static bool EnableTopLevelAwait { get; set; }
+ 
++        /// <summary>
++        /// Gets or sets a value that makes a debug agent serve one client only (SSRS2, managed patch 0003).
++        /// </summary>
++        /// <remarks>
++        /// When this property is <c>true</c>, a debug agent (<c><see cref="V8RuntimeFlags.EnableDebugging"/></c>,
++        /// <c><see cref="V8ScriptEngineFlags.EnableDebugging"/></c>) stops listening on its port as its first client
++        /// connects: the port refuses every other connection from then on, after that client has gone too, for the
++        /// agent's whole life. By default (<c>false</c>) an agent accepts one client at a time for its whole life, as
++        /// ClearScript's own. Read as each client connects: set it before the runtime that is to be debugged is made.
++        /// </remarks>
++        public static bool DebugAgentOneClient { get; set; }
++
+         /// <summary>
+         /// Gets or sets global V8 options.
+         /// </summary>

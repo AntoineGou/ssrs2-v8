@@ -2,9 +2,14 @@
 // expected.txt, stock V8's (Node's) answers; and that the date's local time is UTC whatever the machine's time zone, as
 // our V8 has it (the workflow sets another zone first).
 using System.Diagnostics;
+using System.Net.Sockets;
+using System.Net.WebSockets;
+using System.Net;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using System.Text;
 using SSRS2.ClearScript.JavaScript;
 using SSRS2.ClearScript.V8;
 using SSRS2.ClearScript;
@@ -135,6 +140,8 @@ var thrownSymbols = ThrownSymbols.Check();
 Console.WriteLine($"thrown symbol: {thrownSymbols}");
 var members = GlobalMembers.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First());
 Console.WriteLine($"global members: {members}");
+var oneClient = DebugAgentOneClient.Check();
+Console.WriteLine($"debug agent one client: {oneClient}");
 if (answer == expected && offset == 0 && calls == HostCalls.Expected && modules == Modules.Expected && microtasks == Microtasks.Expected && realms == CreationContexts.Expected
     && scheduled == ImportSchedulers.Expected && heap == HeapLimits.Expected && referrer == KeptReferrers.Expected && codeLike == CodeLikes.Expected && undetectable == Undetectables.Expected && noReferrer == NoReferrers.Expected && incumbent == Incumbents.Expected
     && evalCallers == EvalCallers.Expected && links == ContextLinks.Expected && wasmMemory == WasmMemoryLimits.Expected
@@ -150,8 +157,8 @@ if (answer == expected && offset == 0 && calls == HostCalls.Expected && modules 
     && watched == WatchedObjects.Expected && arenaLimits == ArenaLimits.Expected && collectOnce == CollectOnce.Expected
     && pageEnvironment == PageEnvironment.Expected && isolateLifetimes == IsolateLifetimes.Expected && sideBySide == RuntimesSideBySide.Expected
     && creatorWorkers == CreatorWorkers.Expected && noInternalGlobal == NoInternalGlobals.Expected
-    && clockCells == ClockCells.Expected && queried == QueryObjects.Expected && thrownSymbols == ThrownSymbols.Expected && members == GlobalMembers.Expected) return 0;
-Console.Error.WriteLine($"expected:\n{expected}\ntime zone offset 0\nhost calls: {HostCalls.Expected}\nmodules: {Modules.Expected}\nmicrotasks: {Microtasks.Expected}\ncreation contexts: {CreationContexts.Expected}\nimport scheduler: {ImportSchedulers.Expected}\nheap limit: {HeapLimits.Expected}\nkept referrer: {KeptReferrers.Expected}\ncode-like: {CodeLikes.Expected}\nundetectable: {Undetectables.Expected}\nno referrer: {NoReferrers.Expected}\nincumbent: {Incumbents.Expected}\neval callers: {EvalCallers.Expected}\ncontext links: {ContextLinks.Expected}\nwasm memory limit: {WasmMemoryLimits.Expected}\ncode generation check: {CodeGenChecks.Expected}\nentry context: {EntryContexts.Expected}\nimmutable global prototype: {ImmutableGlobals.Expected}\nimmutable prototype: {ImmutablePrototypes.Expected}\ninterceptors: {InterceptorObjects.Expected}\nprototype setup: {PrototypeSetups.Expected}\nfunction script id: {FunctionScriptIds.Expected}\nstring arena: {StringArenas.Expected}\nhandles and calls: {HandlesAndCalls.Expected}\ninterceptor tables: {InterceptorTables.Expected}\ninterceptor table guards: {InterceptorTableGuards.Expected}\ncode generation host check: {CodeGenHostChecks.Expected}\ncode-like sources: {CodeLikeSources.Expected}\ncalls in a context: {CallsInContext.Expected}\nimmutable prototype by handle: {ImmutablePrototypesByHandle.Expected}\nproxy kind and target: {ProxyKinds.Expected}\nimport host scheduler: {ImportHostSchedulers.Expected}\nnamed host interceptors: {NamedHostInterceptors.Expected}\ntable queries: {TableQueries.Expected}\nsecurity tokens: {SecurityTokens.Expected}\ncode-like objects: {CodeLikeObjects.Expected}\nsealed read-only space: {SealedReadOnlySpace.Expected}\nrecording functions: {RecordingFunctions.Expected}\ndirect calls in place: {DirectCallsInPlace.Expected}\ntyped calls: {TypedCalls.Expected}\nwatched objects: {WatchedObjects.Expected}\nstring arena limits: {ArenaLimits.Expected}\ncollect once: {CollectOnce.Expected}\npage environment: {PageEnvironment.Expected}\nisolate lifetimes: {IsolateLifetimes.Expected}\nruntimes side by side: {RuntimesSideBySide.Expected}\ncreator workers: {CreatorWorkers.Expected}\nno internal global: {NoInternalGlobals.Expected}\nclock cells: {ClockCells.Expected}\nquery objects: {QueryObjects.Expected}\nthrown symbol: {ThrownSymbols.Expected}\nglobal members: {GlobalMembers.Expected}");
+    && clockCells == ClockCells.Expected && queried == QueryObjects.Expected && thrownSymbols == ThrownSymbols.Expected && members == GlobalMembers.Expected && oneClient == DebugAgentOneClient.Expected) return 0;
+Console.Error.WriteLine($"expected:\n{expected}\ntime zone offset 0\nhost calls: {HostCalls.Expected}\nmodules: {Modules.Expected}\nmicrotasks: {Microtasks.Expected}\ncreation contexts: {CreationContexts.Expected}\nimport scheduler: {ImportSchedulers.Expected}\nheap limit: {HeapLimits.Expected}\nkept referrer: {KeptReferrers.Expected}\ncode-like: {CodeLikes.Expected}\nundetectable: {Undetectables.Expected}\nno referrer: {NoReferrers.Expected}\nincumbent: {Incumbents.Expected}\neval callers: {EvalCallers.Expected}\ncontext links: {ContextLinks.Expected}\nwasm memory limit: {WasmMemoryLimits.Expected}\ncode generation check: {CodeGenChecks.Expected}\nentry context: {EntryContexts.Expected}\nimmutable global prototype: {ImmutableGlobals.Expected}\nimmutable prototype: {ImmutablePrototypes.Expected}\ninterceptors: {InterceptorObjects.Expected}\nprototype setup: {PrototypeSetups.Expected}\nfunction script id: {FunctionScriptIds.Expected}\nstring arena: {StringArenas.Expected}\nhandles and calls: {HandlesAndCalls.Expected}\ninterceptor tables: {InterceptorTables.Expected}\ninterceptor table guards: {InterceptorTableGuards.Expected}\ncode generation host check: {CodeGenHostChecks.Expected}\ncode-like sources: {CodeLikeSources.Expected}\ncalls in a context: {CallsInContext.Expected}\nimmutable prototype by handle: {ImmutablePrototypesByHandle.Expected}\nproxy kind and target: {ProxyKinds.Expected}\nimport host scheduler: {ImportHostSchedulers.Expected}\nnamed host interceptors: {NamedHostInterceptors.Expected}\ntable queries: {TableQueries.Expected}\nsecurity tokens: {SecurityTokens.Expected}\ncode-like objects: {CodeLikeObjects.Expected}\nsealed read-only space: {SealedReadOnlySpace.Expected}\nrecording functions: {RecordingFunctions.Expected}\ndirect calls in place: {DirectCallsInPlace.Expected}\ntyped calls: {TypedCalls.Expected}\nwatched objects: {WatchedObjects.Expected}\nstring arena limits: {ArenaLimits.Expected}\ncollect once: {CollectOnce.Expected}\npage environment: {PageEnvironment.Expected}\nisolate lifetimes: {IsolateLifetimes.Expected}\nruntimes side by side: {RuntimesSideBySide.Expected}\ncreator workers: {CreatorWorkers.Expected}\nno internal global: {NoInternalGlobals.Expected}\nclock cells: {ClockCells.Expected}\nquery objects: {QueryObjects.Expected}\nthrown symbol: {ThrownSymbols.Expected}\nglobal members: {GlobalMembers.Expected}\ndebug agent one client: {DebugAgentOneClient.Expected}");
 return 1;
 
 // patches/clearscript/0012: an import() in code a kept script made (a Function's, here called from the host, outside any
@@ -3529,5 +3536,91 @@ static unsafe class GlobalMembers
         results.Add((string)second.Evaluate("install(); [String(globalThis[0]), 'tool' in globalThis].join(' ')"));
         results.Add(first.Evaluate("refused()") + " " + add(0, 3));
         return string.Join(":", results);
+    }
+}
+
+// patches/clearscript-managed/0003: V8Settings.DebugAgentOneClient (process-wide, false by default) makes a debug agent
+// stop listening as its first client connects: its port is closed for the agent's life, after that client leaves too.
+// Checked on 127.0.0.1: the agent answers /json/list before any client; with the setting, a TCP connect once its
+// WebSocket client is connected (and has its first answer) is refused, and refused again after the client has closed;
+// without it (ClearScript's own way), the port still accepts a connection while a client is connected. Every wait is
+// bounded (5 s). (2026-12-08: a debugged page's port must not take a second local client when the first leaves. The
+// agent answers the handshake before it takes the client: a second connection made in that moment is accepted, and its
+// own handshake refused while the first client is connected.)
+static class DebugAgentOneClient
+{
+    public const string Expected = "one: listening true, connected true, refused true, after leaving true:stock: accepts true";
+
+    public static string Check()
+    {
+        try
+        {
+            V8Settings.DebugAgentOneClient = true;
+            var one = Trial(oneClient: true);
+            V8Settings.DebugAgentOneClient = false;
+            var stock = Trial(oneClient: false);
+            return "one: " + one + ":stock: " + stock;
+        }
+        finally
+        {
+            V8Settings.DebugAgentOneClient = false;
+        }
+    }
+
+    static string Trial(bool oneClient)
+    {
+        var free = new TcpListener(IPAddress.Loopback, 0);
+        free.Start();
+        var port = ((IPEndPoint)free.LocalEndpoint).Port;
+        free.Stop();
+        using var engine = new V8ScriptEngine("smoke", V8ScriptEngineFlags.EnableDebugging, port);
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+        var list = http.GetStringAsync($"http://127.0.0.1:{port}/json/list").GetAwaiter().GetResult();
+        var address = Regex.Match(list, "\"webSocketDebuggerUrl\": \"(ws://[^\"]+)\"").Groups[1].Value
+            .Replace("ws://localhost:", "ws://127.0.0.1:");
+        using var client = new ClientWebSocket();
+        using var connectBy = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        client.ConnectAsync(new Uri(address), connectBy.Token).GetAwaiter().GetResult();
+        // (the handshake's answer comes before the agent takes the client and stops listening: an answer to a message
+        // says it has taken it)
+        var connected = client.State == WebSocketState.Open && Answered(client);
+        if (!oneClient) return "accepts " + B(Accepts(port));
+        var refused = !Accepts(port);
+        using var closeBy = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        client.CloseAsync(WebSocketCloseStatus.NormalClosure, "done", closeBy.Token).GetAwaiter().GetResult();
+        Thread.Sleep(100);
+        var refusedAfter = !Accepts(port);
+        return $"listening {B(list.Contains("webSocketDebuggerUrl"))}, connected {B(connected)}, refused {B(refused)}, after leaving {B(refusedAfter)}";
+    }
+
+    static string B(bool value) => value ? "true" : "false";
+
+    static bool Answered(ClientWebSocket client)
+    {
+        using var by = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var message = "{\"id\":1,\"method\":\"Runtime.evaluate\",\"params\":{\"expression\":\"6 * 7\"}}"u8.ToArray();
+        client.SendAsync(message, WebSocketMessageType.Text, true, by.Token).GetAwaiter().GetResult();
+        var buffer = new byte[4096];
+        var answer = new StringBuilder();
+        while (!answer.ToString().Contains("\"id\":1"))
+        {
+            var received = client.ReceiveAsync(buffer, by.Token).GetAwaiter().GetResult();
+            if (received.MessageType == WebSocketMessageType.Close) return false;
+            answer.Append(Encoding.UTF8.GetString(buffer, 0, received.Count));
+        }
+        return answer.ToString().Contains("42");
+    }
+
+    static bool Accepts(int port)
+    {
+        using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        try
+        {
+            return socket.ConnectAsync(IPAddress.Loopback, port).Wait(TimeSpan.FromSeconds(5));
+        }
+        catch (AggregateException e) when (e.InnerException is SocketException)
+        {
+            return false;
+        }
     }
 }

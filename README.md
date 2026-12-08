@@ -31,6 +31,12 @@ the script changes in every source, `patches/clearscript-managed` changes:
   context, the first time it needs it, and keeps it: the engine has it read at once (it takes a generator object, which
   is such a time) and deletes the global before any other script runs. `ExecuteCommand` reaches it through the held
   object. The init script is strict, so no script gets one of its functions as a caller or from a stack trace.
+- one client for a debug agent (`0003-debug-agent-one-client.patch`): `V8Settings.DebugAgentOneClient` (static, false by
+  default, ClearScript's way) makes an agent stop listening as its first client connects, and its port stays closed for
+  the agent's life, after that client leaves too: no other local process reaches a debugged page's isolate.
+  Process-wide, as the native side makes an agent through a callback that sees no runtime's flags. `test/Smoke` connects
+  a client, is refused a second, and is refused again after the first leaves; without the setting the port accepts
+  again.
 
 The assemblies are not strong-named. The version they and the libraries state stays ClearScript's, 7.5.1.1: the
 managed side checks the library's against its own. The workflow's tests load each library through these assemblies.
