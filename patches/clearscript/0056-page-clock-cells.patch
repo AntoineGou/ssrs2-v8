@@ -1,0 +1,54 @@
+diff --git a/ClearScriptV8/V8SplitProxyNative.cpp b/ClearScriptV8/V8SplitProxyNative.cpp
+--- a/ClearScriptV8/V8SplitProxyNative.cpp
++++ b/ClearScriptV8/V8SplitProxyNative.cpp
+@@ -5102,6 +5102,42 @@
+     return 1;
+ }
+ 
++// The page's clock as cells (0056, with V8's 0010, v8::ssrs2::SetClockCells, ReadClock and MonotonicMilliseconds): a
++// clock the embedder switches between virtual and real time by writing its cells, and reads as Date reads it.
++//
++//   int32_t Ssrs2_SetClockCells(double* cells, double origin);
++//   double Ssrs2_ReadClock(double* cells);
++//   double Ssrs2_MonotonicMs();
++//
++// Ssrs2_SetClockCells: Date.now(), new Date() and Date() read origin + Ssrs2_ReadClock(cells) in milliseconds, floored;
++// cells[0] is the clock (milliseconds since origin), cells[1] NaN (a virtual clock: each read moves cells[0] on by
++// cells[2]) or an offset from Ssrs2_MonotonicMs (real time: a read gives max(cells[0], cells[1] + Ssrs2_MonotonicMs())
++// and leaves it in cells[0], with cells[1] raised to match, so the clock never goes back and never stands still while
++// real time passes). The three cells are the embedder's and must stay valid while the isolate's scripts run, or until
++// set again; 1 when set, 0 with no isolate entered on this thread (the isolate's thread, entered and locked; no script
++// runs). Ssrs2_ReadClock: that read, for the embedder's own reads (performance.now()); Ssrs2_MonotonicMs: the time
++// base of cells[1]. Both on any thread, with or without an isolate (the cells' thread: they are not atomic).
++NATIVE_ENTRY_POINT(int32_t) Ssrs2_SetClockCells(double* cells, double origin) noexcept
++{
++    auto isolate = v8::Isolate::TryGetCurrent();
++    if (isolate == nullptr || cells == nullptr)
++    {
++        return 0;
++    }
++    v8::ssrs2::SetClockCells(isolate, cells, origin);
++    return 1;
++}
++
++NATIVE_ENTRY_POINT(double) Ssrs2_ReadClock(double* cells) noexcept
++{
++    return cells == nullptr ? 0 : v8::ssrs2::ReadClock(cells);
++}
++
++NATIVE_ENTRY_POINT(double) Ssrs2_MonotonicMs() noexcept
++{
++    return v8::ssrs2::MonotonicMilliseconds();
++}
++
+ NATIVE_ENTRY_POINT(int32_t) Ssrs2_SetTimeZone(const uint16_t* name, int32_t length) noexcept
+ {
+     auto isolate = v8::Isolate::TryGetCurrent();
+@@ -7202,4 +7238,7 @@
+ #pragma comment(linker, "/EXPORT:Ssrs2_SetTimeZone=_Ssrs2_SetTimeZone@8")
+ #pragma comment(linker, "/EXPORT:Ssrs2_SetDefaultLocale=_Ssrs2_SetDefaultLocale@8")
+ #pragma comment(linker, "/EXPORT:Ssrs2_SeedRandom=_Ssrs2_SeedRandom@8")
++#pragma comment(linker, "/EXPORT:Ssrs2_SetClockCells=_Ssrs2_SetClockCells@12")
++#pragma comment(linker, "/EXPORT:Ssrs2_ReadClock=_Ssrs2_ReadClock@4")
++#pragma comment(linker, "/EXPORT:Ssrs2_MonotonicMs=_Ssrs2_MonotonicMs@0")
+ #endif

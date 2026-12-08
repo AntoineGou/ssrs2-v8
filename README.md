@@ -90,7 +90,16 @@ is fatal: `Fatal JavaScript out of memory: GC during deserialization`, the proce
 release's win-x86 library up to ssrs2.32 died so when two threads made runtimes at the same time, with a sixth of its
 2 GB in use and 16 GB of commit to take (the free address space read every 5 ms: 1.6 GB before each death): no script
 is needed, a lock around the runtimes' creation is enough to stop it (none dead in 521,000 runtimes), and no V8 flag
-is (`--no-memory-pool`, `--single-threaded`, `--no-large-page-pool`). SSRS2's own changes (`0002`):
+is (`--no-memory-pool`, `--single-threaded`, `--no-large-page-pool`). Then `0010-page-clock-cells.patch`: the page's
+clock as three cells the embedder writes, so that a page's clock goes from virtual time to real time with no call into
+the library. `v8::ssrs2::SetClockCells(isolate, cells, origin)`: `Date.now()`, `new Date()` and `Date()` read origin
+plus `ReadClock(cells)`, floored. `cells[0]` is the clock (milliseconds since origin), `cells[1]` NaN or an offset from
+`MonotonicMilliseconds()` (`base::TimeTicks`), `cells[2]` the step. With NaN a read moves the clock on by the step, as
+0008's `SetClock` does; with an offset c it answers the larger of `cells[0]` and c plus the monotonic time, leaves it in
+`cells[0]` and raises `cells[1]` to match: the clock never goes back, never stands still while real time passes, and is
+never behind where the embedder's offset puts real time. `ReadClock` and `MonotonicMilliseconds` run on any thread
+without an isolate, so that the embedder's own clock reads (`performance.now()`) read as Date does. 0008's `SetClock` is
+unchanged. SSRS2's own changes (`0002`):
 
 - Local time is UTC once the embedder gives V8 its ICU data (a server prints in UTC), and a date's fields are worked out
   without a time zone.
@@ -324,6 +333,13 @@ try. For 0019 to 0025 `test/Smoke` checks each: a direct eval keeping its scope 
 `entryGlobal()` in a job calling another context's function, a global made immutable beside an ordinary one, an existing prototype locked, and an interceptor object defining a
 non-configurable value and an undetectable one and a non-masking one asked for the missing names alone, a used
 prototype's accessors redefined in setup mode and found again, and two functions' script ids.
+
+`0056-page-clock-cells.patch`: V8's `0010` for a host. `Ssrs2_SetClockCells(cells, origin)`, from the isolate's thread
+with the isolate entered, gives the isolate the three cells (1; 0 with no isolate entered); `Ssrs2_ReadClock(cells)` and
+`Ssrs2_MonotonicMs()` are V8's read and its time base, on any thread. A live page's host sets the offset when the page
+rests, and its scripts' Date reads follow real time from then on, while a page rendered once keeps the virtual clock.
+`test/Smoke` reads a virtual clock moved by reads (Date.now, new Date, Date and the host), a real one following time
+waited for, one set ahead going on from there and never back, the time base growing, and the refusals.
 
 V8 is built with ClearScript's settings and `v8_disallow_js_in_api_interrupts_is_checked=false` (ClearScript runs V8's
 nestable tasks and its own calls from its interrupt callback). Apart from local time, the changes keep the language's answers: `test/Smoke`

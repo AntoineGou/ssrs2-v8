@@ -126,6 +126,8 @@ var creatorWorkers = CreatorWorkers.Check();
 Console.WriteLine($"creator workers: {creatorWorkers}");
 var noInternalGlobal = NoInternalGlobals.Check();
 Console.WriteLine($"no internal global: {noInternalGlobal}");
+var clockCells = ClockCells.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First());
+Console.WriteLine($"clock cells: {clockCells}");
 if (answer == expected && offset == 0 && calls == HostCalls.Expected && modules == Modules.Expected && microtasks == Microtasks.Expected && realms == CreationContexts.Expected
     && scheduled == ImportSchedulers.Expected && heap == HeapLimits.Expected && referrer == KeptReferrers.Expected && codeLike == CodeLikes.Expected && undetectable == Undetectables.Expected && noReferrer == NoReferrers.Expected && incumbent == Incumbents.Expected
     && evalCallers == EvalCallers.Expected && links == ContextLinks.Expected && wasmMemory == WasmMemoryLimits.Expected
@@ -140,8 +142,9 @@ if (answer == expected && offset == 0 && calls == HostCalls.Expected && modules 
     && recording == RecordingFunctions.Expected && directInPlace == DirectCallsInPlace.Expected && typedCalls == TypedCalls.Expected
     && watched == WatchedObjects.Expected && arenaLimits == ArenaLimits.Expected && collectOnce == CollectOnce.Expected
     && pageEnvironment == PageEnvironment.Expected && isolateLifetimes == IsolateLifetimes.Expected && sideBySide == RuntimesSideBySide.Expected
-    && creatorWorkers == CreatorWorkers.Expected && noInternalGlobal == NoInternalGlobals.Expected) return 0;
-Console.Error.WriteLine($"expected:\n{expected}\ntime zone offset 0\nhost calls: {HostCalls.Expected}\nmodules: {Modules.Expected}\nmicrotasks: {Microtasks.Expected}\ncreation contexts: {CreationContexts.Expected}\nimport scheduler: {ImportSchedulers.Expected}\nheap limit: {HeapLimits.Expected}\nkept referrer: {KeptReferrers.Expected}\ncode-like: {CodeLikes.Expected}\nundetectable: {Undetectables.Expected}\nno referrer: {NoReferrers.Expected}\nincumbent: {Incumbents.Expected}\neval callers: {EvalCallers.Expected}\ncontext links: {ContextLinks.Expected}\nwasm memory limit: {WasmMemoryLimits.Expected}\ncode generation check: {CodeGenChecks.Expected}\nentry context: {EntryContexts.Expected}\nimmutable global prototype: {ImmutableGlobals.Expected}\nimmutable prototype: {ImmutablePrototypes.Expected}\ninterceptors: {InterceptorObjects.Expected}\nprototype setup: {PrototypeSetups.Expected}\nfunction script id: {FunctionScriptIds.Expected}\nstring arena: {StringArenas.Expected}\nhandles and calls: {HandlesAndCalls.Expected}\ninterceptor tables: {InterceptorTables.Expected}\ninterceptor table guards: {InterceptorTableGuards.Expected}\ncode generation host check: {CodeGenHostChecks.Expected}\ncode-like sources: {CodeLikeSources.Expected}\ncalls in a context: {CallsInContext.Expected}\nimmutable prototype by handle: {ImmutablePrototypesByHandle.Expected}\nproxy kind and target: {ProxyKinds.Expected}\nimport host scheduler: {ImportHostSchedulers.Expected}\nnamed host interceptors: {NamedHostInterceptors.Expected}\ntable queries: {TableQueries.Expected}\nsecurity tokens: {SecurityTokens.Expected}\ncode-like objects: {CodeLikeObjects.Expected}\nsealed read-only space: {SealedReadOnlySpace.Expected}\nrecording functions: {RecordingFunctions.Expected}\ndirect calls in place: {DirectCallsInPlace.Expected}\ntyped calls: {TypedCalls.Expected}\nwatched objects: {WatchedObjects.Expected}\nstring arena limits: {ArenaLimits.Expected}\ncollect once: {CollectOnce.Expected}\npage environment: {PageEnvironment.Expected}\nisolate lifetimes: {IsolateLifetimes.Expected}\nruntimes side by side: {RuntimesSideBySide.Expected}\ncreator workers: {CreatorWorkers.Expected}\nno internal global: {NoInternalGlobals.Expected}");
+    && creatorWorkers == CreatorWorkers.Expected && noInternalGlobal == NoInternalGlobals.Expected
+    && clockCells == ClockCells.Expected) return 0;
+Console.Error.WriteLine($"expected:\n{expected}\ntime zone offset 0\nhost calls: {HostCalls.Expected}\nmodules: {Modules.Expected}\nmicrotasks: {Microtasks.Expected}\ncreation contexts: {CreationContexts.Expected}\nimport scheduler: {ImportSchedulers.Expected}\nheap limit: {HeapLimits.Expected}\nkept referrer: {KeptReferrers.Expected}\ncode-like: {CodeLikes.Expected}\nundetectable: {Undetectables.Expected}\nno referrer: {NoReferrers.Expected}\nincumbent: {Incumbents.Expected}\neval callers: {EvalCallers.Expected}\ncontext links: {ContextLinks.Expected}\nwasm memory limit: {WasmMemoryLimits.Expected}\ncode generation check: {CodeGenChecks.Expected}\nentry context: {EntryContexts.Expected}\nimmutable global prototype: {ImmutableGlobals.Expected}\nimmutable prototype: {ImmutablePrototypes.Expected}\ninterceptors: {InterceptorObjects.Expected}\nprototype setup: {PrototypeSetups.Expected}\nfunction script id: {FunctionScriptIds.Expected}\nstring arena: {StringArenas.Expected}\nhandles and calls: {HandlesAndCalls.Expected}\ninterceptor tables: {InterceptorTables.Expected}\ninterceptor table guards: {InterceptorTableGuards.Expected}\ncode generation host check: {CodeGenHostChecks.Expected}\ncode-like sources: {CodeLikeSources.Expected}\ncalls in a context: {CallsInContext.Expected}\nimmutable prototype by handle: {ImmutablePrototypesByHandle.Expected}\nproxy kind and target: {ProxyKinds.Expected}\nimport host scheduler: {ImportHostSchedulers.Expected}\nnamed host interceptors: {NamedHostInterceptors.Expected}\ntable queries: {TableQueries.Expected}\nsecurity tokens: {SecurityTokens.Expected}\ncode-like objects: {CodeLikeObjects.Expected}\nsealed read-only space: {SealedReadOnlySpace.Expected}\nrecording functions: {RecordingFunctions.Expected}\ndirect calls in place: {DirectCallsInPlace.Expected}\ntyped calls: {TypedCalls.Expected}\nwatched objects: {WatchedObjects.Expected}\nstring arena limits: {ArenaLimits.Expected}\ncollect once: {CollectOnce.Expected}\npage environment: {PageEnvironment.Expected}\nisolate lifetimes: {IsolateLifetimes.Expected}\nruntimes side by side: {RuntimesSideBySide.Expected}\ncreator workers: {CreatorWorkers.Expected}\nno internal global: {NoInternalGlobals.Expected}\nclock cells: {ClockCells.Expected}");
 return 1;
 
 // patches/clearscript/0012: an import() in code a kept script made (a Function's, here called from the host, outside any
@@ -3250,5 +3253,73 @@ static class NoInternalGlobals
     {
         public int X { get; set; }
         public int Y { get; set; }
+    }
+}
+
+// patches/clearscript/0056: Ssrs2_SetClockCells(cells, origin) gives Date three cells: cells[1] NaN is a virtual clock
+// (each read moves cells[0] on by cells[2], as 0048's Ssrs2_SetClock), else real time (a read gives
+// max(cells[0], cells[1] + Ssrs2_MonotonicMs()), leaves it in cells[0] and raises cells[1] to match: never back, never
+// standing still). Ssrs2_ReadClock reads the cells as Date does, for the host's own reads. Checked: a virtual clock's
+// reads by Date.now, new Date, Date and the host; a real clock that moves with time waited for; a clock set ahead that
+// goes on from there, never back; the time base growing; a null cell set or read, and a set with no isolate entered
+// (from outside any script: 0). (2026-12-08: the engine's real-clock pages need Date to follow the wall clock between
+// the host's reads, which a cell moved only by the host could not.)
+static unsafe class ClockCells
+{
+    public const string Expected = "virtual 1 1005 1010 string 1015 1020 1025:real 1 true true true:ahead 1000000 true true:base true:refused 0 0 0";
+
+    public static string Check(string library)
+    {
+        var handle = NativeLibrary.Load(library);
+        bool Export(string name, int bytes, out nint export) =>
+            NativeLibrary.TryGetExport(handle, name, out export) || NativeLibrary.TryGetExport(handle, "_" + name + "@" + bytes, out export);
+        if (!Export("Ssrs2_SetClockCells", 12, out var setExport) || !Export("Ssrs2_ReadClock", 4, out var readExport)
+            || !Export("Ssrs2_MonotonicMs", 0, out var monotonicExport)) return "export missing";
+        var set = (delegate* unmanaged[Stdcall]<double*, double, int>)setExport;
+        var read = (delegate* unmanaged[Stdcall]<double*, double>)readExport;
+        var monotonic = (delegate* unmanaged[Stdcall]<double>)monotonicExport;
+
+        var cells = (double*)NativeMemory.Alloc(3 * sizeof(double));
+        try
+        {
+            using var engine = new V8ScriptEngine();
+            engine.AddHostObject("virtualClock", new Func<int>(() =>
+            {
+                cells[0] = 1000; cells[1] = double.NaN; cells[2] = 5;
+                return set(cells, 1e12);
+            }));
+            engine.AddHostObject("realClock", new Func<double, int>(at =>
+            {
+                cells[0] = 0; cells[1] = at - monotonic(); cells[2] = 0;
+                return set(cells, 1e12);
+            }));
+            engine.AddHostObject("cell", new Func<int, double>(i => cells[i]));
+            engine.AddHostObject("ahead", new Action<double>(at => cells[0] = at));
+            engine.AddHostObject("read", new Func<double>(() => read(cells)));
+            engine.AddHostObject("wait", new Action<int>(Thread.Sleep));
+            engine.AddHostObject("monotonic", new Func<double>(() => monotonic()));
+            engine.AddHostObject("nulls", new Func<string>(() => set(null, 0) + " " + read(null)));
+            var answer = (string)engine.Evaluate("""
+                const r = [], at = () => Date.now() - 1e12;
+                // virtual: Date.now, new Date and Date each move the clock on by 5, the host's read too
+                r.push(['virtual', virtualClock(), at(), new Date().getTime() - 1e12, typeof Date(), cell(0), read(), at()].join(' '));
+                // real: from 2000, then 50 ms later
+                const set = realClock(2000), a = at(); wait(50); const b = at();
+                r.push(['real', set, a >= 2000 && a < 2500, b - a >= 45 && b - a < 5000, cell(0) >= b].join(' '));
+                // ahead: a clock set ahead reads from there, and goes on from there with time
+                ahead(1e6); const c = at(); wait(30); const d = at();
+                r.push(['ahead', c, d - c >= 25 && d - c < 5000, read() - 1e6 >= d - 1e6].join(' '));
+                const m = monotonic(); wait(5);
+                r.push(['base', monotonic() - m >= 4].join(' '));
+                r.push(['refused', nulls()].join(' '));
+                r.join(':')
+                """);
+            // (outside any script: no isolate entered on this thread)
+            return answer + " " + set(cells, 0);
+        }
+        finally
+        {
+            NativeMemory.Free(cells);
+        }
     }
 }

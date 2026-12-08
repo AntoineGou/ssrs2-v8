@@ -1,0 +1,96 @@
+diff --git a/include/v8-ssrs2.h b/include/v8-ssrs2.h
+index 182e31e474b..cfffd07a2fb 100644
+--- a/include/v8-ssrs2.h
++++ b/include/v8-ssrs2.h
+@@ -52,6 +52,29 @@ V8_EXPORT bool OptimizePrototype(Local<Object> object);
+  */
+ V8_EXPORT void SetClock(Isolate* isolate, double* clock, double origin, double step);
+ 
++/**
++ * SSRS2: the page's clock as three cells the embedder writes to switch it between virtual and real time, with no call
++ * (a page's clock starts virtual and follows real time once the page lives): cells[0] the clock (milliseconds since
++ * origin), cells[1] NaN or a real-time offset, cells[2] the step. Date.now(), new Date() and Date() read origin +
++ * ReadClock(cells), floored. The cells are the embedder's and must outlive the setting, as SetClock's clock.
++ */
++V8_EXPORT void SetClockCells(Isolate* isolate, double* cells, double origin);
++
++/**
++ * SSRS2: one read of clock cells (SetClockCells), the one Date.now() makes: with cells[1] NaN, cells[0] moved on by
++ * cells[2] (SetClock's virtual clock); with cells[1] a number c, t = max(cells[0], c + MonotonicMilliseconds()), then
++ * cells[0] = t and cells[1] = t less that monotonic time, so the clock never goes back, never stands still while real
++ * time passes, and is never behind where c puts real time (the embedder raises c to hold the clock up to real time,
++ * and moves cells[0] on for a wait). Answers cells[0]. Any thread, no isolate: the embedder's own clock reads
++ * (performance.now()) call it so they read as Date does.
++ */
++V8_EXPORT double ReadClock(double* cells);
++
++/**
++ * SSRS2: the monotonic time real-time offsets count from (ReadClock), in milliseconds: base::TimeTicks. Any thread.
++ */
++V8_EXPORT double MonotonicMilliseconds();
++
+ /**
+  * SSRS2: the page's time zone (an IANA name; UTC when null or empty): local time, Date's string forms and Intl's
+  * default zone. False, the zone unchanged, for a name ICU does not know.
+diff --git a/src/api/api.cc b/src/api/api.cc
+index 16459ebded5..55437ae3b01 100644
+--- a/src/api/api.cc
++++ b/src/api/api.cc
+@@ -11555,6 +11555,29 @@ void ssrs2::SetClock(Isolate* isolate, double* clock, double origin,
+   page_clock.set = true;
+ }
+ 
++void ssrs2::SetClockCells(Isolate* isolate, double* cells, double origin) {
++  i::Isolate* i_isolate = reinterpret_cast<i::Isolate*>(isolate);
++  i::DateCache::Ssrs2Clock& page_clock = i_isolate->date_cache()->ssrs2_clock();
++  // (SSRS2 0010: a NaN step marks the cells, so that DateCache, which 81 objects depend on, keeps its shape)
++  page_clock.clock = cells;
++  page_clock.origin = origin;
++  page_clock.step = std::numeric_limits<double>::quiet_NaN();
++  page_clock.set = true;
++}
++
++double ssrs2::ReadClock(double* cells) {
++  if (std::isnan(cells[1])) return cells[0] += cells[2];
++  double now = MonotonicMilliseconds();
++  double t = std::max(cells[0], cells[1] + now);
++  cells[0] = t;
++  cells[1] = t - now;
++  return t;
++}
++
++double ssrs2::MonotonicMilliseconds() {
++  return (base::TimeTicks::Now() - base::TimeTicks()).InMillisecondsF();
++}
++
+ bool ssrs2::SetTimeZone(Isolate* isolate, const char* time_zone) {
+   i::Isolate* i_isolate = reinterpret_cast<i::Isolate*>(isolate);
+   std::string zone;
+diff --git a/src/objects/js-objects.cc b/src/objects/js-objects.cc
+index 2ad29dc3a16..a0b88e41a24 100644
+--- a/src/objects/js-objects.cc
++++ b/src/objects/js-objects.cc
+@@ -7,6 +7,7 @@
+ #include <limits>
+ #include <optional>
+ 
++#include "include/v8-ssrs2.h"  // SSRS2 (0010): ReadClock
+ #include "src/api/api-arguments-inl.h"
+ #include "src/api/api-natives.h"
+ #include "src/base/strong-alias.h"
+@@ -5916,10 +5917,12 @@ int64_t JSDate::CurrentTimeValue(Isolate* isolate) {
+   // SSRS2: the page's clock where the embedder set one (v8::ssrs2::SetClock): each read moves it on by its step.
+   DateCache::Ssrs2Clock& page_clock = isolate->date_cache()->ssrs2_clock();
+   if (page_clock.set) {
++    // (SSRS2 0010: a NaN step is SetClockCells' clock, read as the embedder reads it: v8::ssrs2::ReadClock)
+     double now = page_clock.origin +
+-                 (page_clock.clock != nullptr
+-                      ? (*page_clock.clock += page_clock.step)
+-                      : 1);
++                 (page_clock.clock == nullptr ? 1
++                  : std::isnan(page_clock.step)
++                      ? v8::ssrs2::ReadClock(page_clock.clock)
++                      : (*page_clock.clock += page_clock.step));
+     return static_cast<int64_t>(std::floor(now));
+   }
+ 
