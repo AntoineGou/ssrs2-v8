@@ -26,6 +26,8 @@ if (CollectOnce.IsChild) return CollectOnce.Child(Directory.GetFiles(AppContext.
 if (IsolateLifetimes.IsChild) return IsolateLifetimes.Child();
 // (patches/clearscript/0055's check, the same way: a child process makes the process's snapshot blob alone)
 if (CreatorWorkers.IsChild) return CreatorWorkers.Child(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First());
+// (patches/v8/0012's check, the same way: a child process makes its own blob and lists its scripts through an inspector)
+if (EmbeddedScripts.IsChild) { Console.WriteLine("embedded scripts: " + EmbeddedScripts.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First())); return 0; }
 // (patches/clearscript/0027, first: a process makes one snapshot blob and every isolate made after it starts from it)
 var snapshot = SnapshotContexts.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First());
 Console.WriteLine($"snapshot contexts: {snapshot}");
@@ -142,6 +144,20 @@ var members = GlobalMembers.Check(Directory.GetFiles(AppContext.BaseDirectory, "
 Console.WriteLine($"global members: {members}");
 var oneClient = DebugAgentOneClient.Check();
 Console.WriteLine($"debug agent one client: {oneClient}");
+var embeddedScripts = EmbeddedScripts.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First());
+Console.WriteLine($"embedded scripts: {embeddedScripts}");
+var embedderFrames = EmbedderFrames.Check();
+Console.WriteLine($"embedder frames: {embedderFrames}");
+var rejectedSymbols = RejectedSymbols.Check();
+Console.WriteLine($"rejected symbols: {rejectedSymbols}");
+var internalProperties = InternalProperties.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First());
+Console.WriteLine($"internal properties: {internalProperties}");
+var thrownPlaces = ThrownPlaces.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First());
+Console.WriteLine($"thrown places: {thrownPlaces.Replace("\n", "\\n").Replace("\t", "\\t")}");
+var scriptOffsets = ScriptOffsets.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First());
+Console.WriteLine($"script offsets: {scriptOffsets}");
+var disposedContexts = DisposedContexts.Check();
+Console.WriteLine($"disposed contexts: {disposedContexts}");
 if (answer == expected && offset == 0 && calls == HostCalls.Expected && modules == Modules.Expected && microtasks == Microtasks.Expected && realms == CreationContexts.Expected
     && scheduled == ImportSchedulers.Expected && heap == HeapLimits.Expected && referrer == KeptReferrers.Expected && codeLike == CodeLikes.Expected && undetectable == Undetectables.Expected && noReferrer == NoReferrers.Expected && incumbent == Incumbents.Expected
     && evalCallers == EvalCallers.Expected && links == ContextLinks.Expected && wasmMemory == WasmMemoryLimits.Expected
@@ -157,8 +173,11 @@ if (answer == expected && offset == 0 && calls == HostCalls.Expected && modules 
     && watched == WatchedObjects.Expected && arenaLimits == ArenaLimits.Expected && collectOnce == CollectOnce.Expected
     && pageEnvironment == PageEnvironment.Expected && isolateLifetimes == IsolateLifetimes.Expected && sideBySide == RuntimesSideBySide.Expected
     && creatorWorkers == CreatorWorkers.Expected && noInternalGlobal == NoInternalGlobals.Expected
-    && clockCells == ClockCells.Expected && queried == QueryObjects.Expected && thrownSymbols == ThrownSymbols.Expected && members == GlobalMembers.Expected && oneClient == DebugAgentOneClient.Expected) return 0;
-Console.Error.WriteLine($"expected:\n{expected}\ntime zone offset 0\nhost calls: {HostCalls.Expected}\nmodules: {Modules.Expected}\nmicrotasks: {Microtasks.Expected}\ncreation contexts: {CreationContexts.Expected}\nimport scheduler: {ImportSchedulers.Expected}\nheap limit: {HeapLimits.Expected}\nkept referrer: {KeptReferrers.Expected}\ncode-like: {CodeLikes.Expected}\nundetectable: {Undetectables.Expected}\nno referrer: {NoReferrers.Expected}\nincumbent: {Incumbents.Expected}\neval callers: {EvalCallers.Expected}\ncontext links: {ContextLinks.Expected}\nwasm memory limit: {WasmMemoryLimits.Expected}\ncode generation check: {CodeGenChecks.Expected}\nentry context: {EntryContexts.Expected}\nimmutable global prototype: {ImmutableGlobals.Expected}\nimmutable prototype: {ImmutablePrototypes.Expected}\ninterceptors: {InterceptorObjects.Expected}\nprototype setup: {PrototypeSetups.Expected}\nfunction script id: {FunctionScriptIds.Expected}\nstring arena: {StringArenas.Expected}\nhandles and calls: {HandlesAndCalls.Expected}\ninterceptor tables: {InterceptorTables.Expected}\ninterceptor table guards: {InterceptorTableGuards.Expected}\ncode generation host check: {CodeGenHostChecks.Expected}\ncode-like sources: {CodeLikeSources.Expected}\ncalls in a context: {CallsInContext.Expected}\nimmutable prototype by handle: {ImmutablePrototypesByHandle.Expected}\nproxy kind and target: {ProxyKinds.Expected}\nimport host scheduler: {ImportHostSchedulers.Expected}\nnamed host interceptors: {NamedHostInterceptors.Expected}\ntable queries: {TableQueries.Expected}\nsecurity tokens: {SecurityTokens.Expected}\ncode-like objects: {CodeLikeObjects.Expected}\nsealed read-only space: {SealedReadOnlySpace.Expected}\nrecording functions: {RecordingFunctions.Expected}\ndirect calls in place: {DirectCallsInPlace.Expected}\ntyped calls: {TypedCalls.Expected}\nwatched objects: {WatchedObjects.Expected}\nstring arena limits: {ArenaLimits.Expected}\ncollect once: {CollectOnce.Expected}\npage environment: {PageEnvironment.Expected}\nisolate lifetimes: {IsolateLifetimes.Expected}\nruntimes side by side: {RuntimesSideBySide.Expected}\ncreator workers: {CreatorWorkers.Expected}\nno internal global: {NoInternalGlobals.Expected}\nclock cells: {ClockCells.Expected}\nquery objects: {QueryObjects.Expected}\nthrown symbol: {ThrownSymbols.Expected}\nglobal members: {GlobalMembers.Expected}\ndebug agent one client: {DebugAgentOneClient.Expected}");
+    && clockCells == ClockCells.Expected && queried == QueryObjects.Expected && thrownSymbols == ThrownSymbols.Expected && members == GlobalMembers.Expected && oneClient == DebugAgentOneClient.Expected
+    && embeddedScripts == EmbeddedScripts.Expected && embedderFrames == EmbedderFrames.Expected && rejectedSymbols == RejectedSymbols.Expected
+    && internalProperties == InternalProperties.Expected && thrownPlaces == ThrownPlaces.Expected && scriptOffsets == ScriptOffsets.Expected
+    && disposedContexts == DisposedContexts.Expected) return 0;
+Console.Error.WriteLine($"expected:\n{expected}\ntime zone offset 0\nhost calls: {HostCalls.Expected}\nmodules: {Modules.Expected}\nmicrotasks: {Microtasks.Expected}\ncreation contexts: {CreationContexts.Expected}\nimport scheduler: {ImportSchedulers.Expected}\nheap limit: {HeapLimits.Expected}\nkept referrer: {KeptReferrers.Expected}\ncode-like: {CodeLikes.Expected}\nundetectable: {Undetectables.Expected}\nno referrer: {NoReferrers.Expected}\nincumbent: {Incumbents.Expected}\neval callers: {EvalCallers.Expected}\ncontext links: {ContextLinks.Expected}\nwasm memory limit: {WasmMemoryLimits.Expected}\ncode generation check: {CodeGenChecks.Expected}\nentry context: {EntryContexts.Expected}\nimmutable global prototype: {ImmutableGlobals.Expected}\nimmutable prototype: {ImmutablePrototypes.Expected}\ninterceptors: {InterceptorObjects.Expected}\nprototype setup: {PrototypeSetups.Expected}\nfunction script id: {FunctionScriptIds.Expected}\nstring arena: {StringArenas.Expected}\nhandles and calls: {HandlesAndCalls.Expected}\ninterceptor tables: {InterceptorTables.Expected}\ninterceptor table guards: {InterceptorTableGuards.Expected}\ncode generation host check: {CodeGenHostChecks.Expected}\ncode-like sources: {CodeLikeSources.Expected}\ncalls in a context: {CallsInContext.Expected}\nimmutable prototype by handle: {ImmutablePrototypesByHandle.Expected}\nproxy kind and target: {ProxyKinds.Expected}\nimport host scheduler: {ImportHostSchedulers.Expected}\nnamed host interceptors: {NamedHostInterceptors.Expected}\ntable queries: {TableQueries.Expected}\nsecurity tokens: {SecurityTokens.Expected}\ncode-like objects: {CodeLikeObjects.Expected}\nsealed read-only space: {SealedReadOnlySpace.Expected}\nrecording functions: {RecordingFunctions.Expected}\ndirect calls in place: {DirectCallsInPlace.Expected}\ntyped calls: {TypedCalls.Expected}\nwatched objects: {WatchedObjects.Expected}\nstring arena limits: {ArenaLimits.Expected}\ncollect once: {CollectOnce.Expected}\npage environment: {PageEnvironment.Expected}\nisolate lifetimes: {IsolateLifetimes.Expected}\nruntimes side by side: {RuntimesSideBySide.Expected}\ncreator workers: {CreatorWorkers.Expected}\nno internal global: {NoInternalGlobals.Expected}\nclock cells: {ClockCells.Expected}\nquery objects: {QueryObjects.Expected}\nthrown symbol: {ThrownSymbols.Expected}\nglobal members: {GlobalMembers.Expected}\ndebug agent one client: {DebugAgentOneClient.Expected}\nembedded scripts: {EmbeddedScripts.Expected}\nembedder frames: {EmbedderFrames.Expected}\nrejected symbols: {RejectedSymbols.Expected}\ninternal properties: {InternalProperties.Expected}\nthrown places: {ThrownPlaces.Expected.Replace("\n", "\\n").Replace("\t", "\\t")}\nscript offsets: {ScriptOffsets.Expected}\ndisposed contexts: {DisposedContexts.Expected}");
 return 1;
 
 // patches/clearscript/0012: an import() in code a kept script made (a Function's, here called from the host, outside any
@@ -3622,5 +3641,295 @@ static class DebugAgentOneClient
         {
             return false;
         }
+    }
+}
+
+static unsafe class InternalProperties
+{
+    public const string Expected = "1|PromiseState,fulfilled,PromiseResult,5|PromiseState,pending|PromiseState,rejected,PromiseResult,e|TargetFunction,true|FunctionLocation,4,13|Entries,2,EntriesAreKeyValue,true|Entries,2,EntriesAreKeyValue,false|";
+
+    public static string Check(string library)
+    {
+        var handle = NativeLibrary.Load(library);
+        if (!NativeLibrary.TryGetExport(handle, "Ssrs2_InstallInternalProperties", out var export)) return "export missing";
+        var install = (delegate* unmanaged[Stdcall]<byte*, byte*, int>)export;
+        using var engine = new V8ScriptEngine();
+        engine.AddHostObject("install", new Func<int>(() =>
+        {
+            fixed (byte* holder = "ssrs2\0"u8, name = "internals\0"u8) return install(holder, name);
+        }));
+        var installed = Convert.ToInt32(engine.Evaluate("install()"));
+        return installed + "|" + engine.Evaluate("""
+            (() => {
+              const show = a => a.map(v => typeof v === 'function' ? true : Array.isArray(v) ? (v.length === 3 ? v.slice(1).join(',') : v.length) : v).join(',');
+              const rejected = Promise.reject('e'); rejected.catch(() => {});
+              const f = function (a) { return a; };
+              const g = (() => 1);
+              const k = {}, w = new WeakMap([[k, 1]]);
+              const it = new Set([1, 2]).values();
+              return [Promise.resolve(5), new Promise(() => {}), rejected, f.bind(null), g, w, it, {}].map(v => show(ssrs2.internals(v))).join('|');
+            })()
+            """);
+    }
+}
+
+static class RejectedSymbols
+{
+    public const string Expected = "4:[object Symbol]:s|4:[object Symbol]:h,1:undefined|0:[object Symbol]:o|0:7";
+
+    public static string Check()
+    {
+        using var engine = new V8ScriptEngine();
+        var seen = new List<string>();
+        engine.PromiseRejectionCallback = (kind, promise, value) =>
+        {
+            string text = value is ScriptObject o ? (string)engine.Script.describe(o) : value?.ToString() ?? "undefined";
+            seen.Add((int)kind + ":" + text);
+        };
+        engine.Execute("globalThis.describe = o => Object.prototype.toString.call(o) + ':' + o.description;");
+        string Run(string code) { seen.Clear(); engine.Execute(code); return string.Join(",", seen); }
+        return string.Join("|", Run("Promise.reject(Symbol('s'))"),
+            Run("const p = Promise.reject(Symbol('h')); p.catch(() => {})"),
+            Run("Promise.reject(Object(Symbol('o')))"),
+            Run("Promise.reject(7)"));
+    }
+}
+
+static class EmbedderFrames
+{
+    public const string Expected = "0:1";
+
+    public static string Check()
+    {
+        using var engine = new V8ScriptEngine();
+        // (a host delegate the script calls, which runs script again: its stack's frames between the two)
+        engine.AddHostObject("callBack", new Func<object>(() => engine.Evaluate("new Error().stack")));
+        var stack = (string)engine.Evaluate("(function outer() { return callBack(); })()");
+        return stack.Split('\n').Count(l => l.Contains("HostDelegate") || l.Contains("HostObject")) + ":" + stack.Split('\n').Count(l => l.Contains("at outer"));
+    }
+}
+
+// patches/clearscript/0063: where a call into script (Ssrs2_Call) that threw threw, Ssrs2_LastThrownPlace: V8's message's
+// script, line and column, then its frames once Ssrs2_CaptureUncaughtStackTraces turned the isolate's capture on. Checked:
+// a number thrown at a known place (script "toy.js", line 3, column 19 0-based), its frames (the throwing function, the
+// one calling it and the script under the host's call), a call that does not throw leaving the place as it was, and the place without frames when capture is off.
+static unsafe class ThrownPlaces
+{
+    public const string Expected = "1:toy.js\t3\t19\n    at inner (toy.js:3:20)\n    at outer (toy.js:4:27)\n    at toy.js:5:1|1:toy.js\t3\t19\n    at inner (toy.js:3:20)\n    at outer (toy.js:4:27)\n    at toy.js:5:1|1:toy.js\t3\t19";
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct Value { public int Kind; public int Length; public double Number; public nint Data; }
+
+    public static string Check(string library)
+    {
+        var handle = NativeLibrary.Load(library);
+        bool Export(string name, int bytes, out nint export) =>
+            NativeLibrary.TryGetExport(handle, name, out export) || NativeLibrary.TryGetExport(handle, "_" + name + "@" + bytes, out export);
+        if (!Export("Ssrs2_InstallHandles", 8, out var installExport) || !Export("Ssrs2_Call", 20, out var callExport)
+            || !Export("Ssrs2_LastThrownPlace", 8, out var placeExport) || !Export("Ssrs2_CaptureUncaughtStackTraces", 4, out var captureExport)) return "export missing";
+        var install = (delegate* unmanaged[Stdcall]<byte*, byte*, int>)installExport;
+        var call = (delegate* unmanaged[Stdcall]<int, int, Value*, int, Value*, int>)callExport;
+        var place = (delegate* unmanaged[Stdcall]<char**, int*, int>)placeExport;
+        var capture = (delegate* unmanaged[Stdcall]<int, int>)captureExport;
+        string Place() { char* text; int length; int found = place(&text, &length); return found + ":" + new string(text, 0, length); }
+        using var engine = new V8ScriptEngine();
+        var results = new List<string>();
+        engine.AddHostObject("install", new Func<bool>(() =>
+        {
+            var h = System.Text.Encoding.UTF8.GetBytes("__toy\0"); var n = System.Text.Encoding.UTF8.GetBytes("handles\0");
+            fixed (byte* hp = h, np = n) return install(hp, np) == 1;
+        }));
+        engine.AddHostObject("run", new Action(() =>
+        {
+            Value answer;
+            capture(10);
+            call(3, 0, null, 0, &answer);
+            results.Add(Place());
+            call(4, 0, null, 0, &answer);
+            results.Add(Place());
+            capture(0);
+            call(3, 0, null, 0, &answer);
+            results.Add(Place());
+        }));
+        engine.Execute(new DocumentInfo("toy.js"), "install(); const h = __toy.handles;\n" +
+            "h[4] = () => 1;\n" +
+            "function inner() { throw 7; }\n" +
+            "h[3] = function outer() { inner(); };\n" +
+            "run();");
+        return string.Join("|", results);
+    }
+}
+
+// patches/v8/0011, patches/clearscript/0060 and patches/v8/0012 (2026-12-10): a script read from the
+// isolate's snapshot (the embedder's, its context data uninitialized) is not listed by the inspector's Debugger.enable,
+// nor in Profiler.takePreciseCoverage's answer, while a script compiled in the context is; and the blob is made with its
+// script's hash computed (0011/0060: no client sees it once 0012 leaves the script out; its effect is the enable's time,
+// not checked here). The blob is made once a process: the trial runs in a child process of this program, which does that
+// trial alone. Checked with a toy blob script "toy.js" defining a function, a script "page.js" calling it, and an
+// inspector client on 127.0.0.1 (bounded waits, 5 s).
+static unsafe class EmbeddedScripts
+{
+    public const string Expected = "listed page.js:True toy.js:False|coverage page.js:True toy.js:False";
+    const string ChildVariable = "SSRS2_SMOKE_EMBEDDED_SCRIPTS_CHILD";
+
+    public static bool IsChild => Environment.GetEnvironmentVariable(ChildVariable) == "1";
+
+    public static string Check(string library)
+    {
+        if (IsChild) return Trial(library);
+        // (the child's library is this one, beside the program: its folder argument an empty one, nothing copied)
+        var empty = Directory.CreateTempSubdirectory("embedded-");
+        try
+        {
+            var start = new ProcessStartInfo(Environment.ProcessPath!) { RedirectStandardOutput = true, RedirectStandardError = true };
+            start.ArgumentList.Add(typeof(EmbeddedScripts).Assembly.Location);
+            start.ArgumentList.Add(empty.FullName);
+            start.Environment[ChildVariable] = "1";
+            using var child = Process.Start(start)!;
+            var output = child.StandardOutput.ReadToEndAsync();
+            var errors = child.StandardError.ReadToEndAsync();
+            if (!child.WaitForExit(120_000)) { child.Kill(); return "child timed out"; }
+            var line = output.Result.Split('\n').FirstOrDefault(l => l.StartsWith("embedded scripts: ", StringComparison.Ordinal));
+            return line is null ? "child said nothing: " + errors.Result : line["embedded scripts: ".Length..].Trim();
+        }
+        finally { empty.Delete(true); }
+    }
+
+    static string Trial(string library)
+    {
+        var handle = NativeLibrary.Load(library);
+        if (!NativeLibrary.TryGetExport(handle, "Ssrs2_MakeSnapshot", out var makeExport) && !NativeLibrary.TryGetExport(handle, "_Ssrs2_MakeSnapshot@20", out makeExport)) return "export missing";
+        if (!NativeLibrary.TryGetExport(handle, "Ssrs2_SnapshotContext", out var contextExport) && !NativeLibrary.TryGetExport(handle, "_Ssrs2_SnapshotContext@4", out contextExport)) return "export missing";
+        var make = (delegate* unmanaged[Stdcall]<char*, int, char*, int, byte*, int>)makeExport;
+        var context = (delegate* unmanaged[Stdcall]<int, int>)contextExport;
+        using (new V8Runtime("before")) { }
+        const string code = "globalThis.twice = function twice(x) { return x * 2; };";
+        int size;
+        fixed (char* n = "toy.js") fixed (char* c = code) size = make(n, 6, c, code.Length, null);
+        if (size <= 0) return "no blob";
+        var free = new TcpListener(IPAddress.Loopback, 0);
+        free.Start();
+        int port = ((IPEndPoint)free.LocalEndpoint).Port;
+        free.Stop();
+        using var runtime = new V8Runtime("after", V8RuntimeFlags.EnableDebugging, port);
+        context(1);
+        using var engine = runtime.CreateScriptEngine();
+        context(0);
+        engine.Execute(new DocumentInfo("page.js"), "function page() { return twice(21); } page();");
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+        var list = http.GetStringAsync($"http://127.0.0.1:{port}/json/list").GetAwaiter().GetResult();
+        var address = Regex.Match(list, "\"webSocketDebuggerUrl\": \"(ws://[^\"]+)\"").Groups[1].Value.Replace("ws://localhost:", "ws://127.0.0.1:");
+        using var client = new ClientWebSocket();
+        using (var by = new CancellationTokenSource(TimeSpan.FromSeconds(5))) client.ConnectAsync(new Uri(address), by.Token).GetAwaiter().GetResult();
+        string Ask(int id, string method, string parameters)
+        {
+            using var by = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            client.SendAsync(Encoding.UTF8.GetBytes($"{{\"id\":{id},\"method\":\"{method}\",\"params\":{parameters}}}"), WebSocketMessageType.Text, true, by.Token).GetAwaiter().GetResult();
+            var all = new StringBuilder();
+            var buffer = new byte[65536];
+            while (!all.ToString().Contains($"\"id\":{id},"))
+            {
+                var got = client.ReceiveAsync(buffer, by.Token).GetAwaiter().GetResult();
+                if (got.MessageType == WebSocketMessageType.Close) break;
+                all.Append(Encoding.UTF8.GetString(buffer, 0, got.Count));
+            }
+            return all.ToString();
+        }
+        var enabled = Ask(1, "Debugger.enable", "{}");
+        Ask(2, "Profiler.enable", "{}");
+        Ask(3, "Profiler.startPreciseCoverage", "{\"callCount\":true,\"detailed\":false}");
+        // (both scripts' functions run after coverage started: the page's counted, the blob's left out)
+        engine.Execute(new DocumentInfo("later.js"), "page() + twice(2);");
+        var coverage = Ask(4, "Profiler.takePreciseCoverage", "{}");
+        string Has(string text, string url) => (text.Contains("\"url\":\"" + url + "\"") ? "True" : "False");
+        return $"listed page.js:{Has(enabled, "page.js")} toy.js:{Has(enabled, "toy.js")}|coverage page.js:{Has(coverage, "page.js")} toy.js:{Has(coverage, "toy.js")}";
+    }
+}
+
+// patches/clearscript/0064: Ssrs2_SetScriptOffsets(line, column), the origin's offsets of the scripts this thread
+// compiles: an Error made on a script's first line is at the offsets' line and column plus its own, one on its second
+// line at the offsets' line plus one and its own column; offsets back to 0 compile at 1:1 again; a negative one refused.
+static unsafe class ScriptOffsets
+{
+    public const string Expected = "doc.js:5:11|two.js:6:1|plain.js:1:1|-1";
+
+    public static string Check(string library)
+    {
+        var handle = NativeLibrary.Load(library);
+        if (!NativeLibrary.TryGetExport(handle, "Ssrs2_SetScriptOffsets", out var export) && !NativeLibrary.TryGetExport(handle, "_Ssrs2_SetScriptOffsets@8", out export)) return "export missing";
+        var set = (delegate* unmanaged[Stdcall]<int, int, int>)export;
+        using var engine = new V8ScriptEngine();
+        // (V8's stack line "    at <name>:<line>:<column>": the line and column read)
+        static string At(object stack) => System.Text.RegularExpressions.Regex.Match((string)stack, @"at ([a-z]+\.js)[^:\n]*:(\d+:\d+)") is { Success: true } m ? m.Groups[1].Value + ":" + m.Groups[2].Value : "none in " + stack;
+        set(4, 10);
+        string first, second;
+        try
+        {
+            first = At(engine.Evaluate(new DocumentInfo("doc.js"), "new Error('x').stack"));
+            second = At(engine.Evaluate(new DocumentInfo("two.js"), "0;\nnew Error('y').stack"));
+        }
+        finally { set(0, 0); }
+        var plain = At(engine.Evaluate(new DocumentInfo("plain.js"), "new Error('z').stack"));
+        return first + "|" + second + "|" + plain + "|" + set(-1, 0);
+    }
+}
+
+// patches/clearscript-managed/0004: a disposed engine's context goes with V8's collections alone. A runtime keeps one
+// engine; three more are made and disposed; after V8's whole collections, with no .NET collection in between (a no-GC
+// region), its heap snapshot holds as many native contexts as before them (the runtime's own and the kept engine's).
+// Without the patch each disposed engine's context stayed until .NET finalized the init step's result.
+static class DisposedContexts
+{
+    public const string Expected = "before 2, after 2";
+
+    public static string Check()
+    {
+        using var runtime = new V8Runtime("disposed");
+        using var kept = runtime.CreateScriptEngine();
+        int Count()
+        {
+            for (int k = 0; k < 3; k++) runtime.CollectGarbage(true);
+            using var stream = new MemoryStream(16 << 20);
+            runtime.WriteHeapSnapshot(stream);
+            var text = Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+            return NativeContexts(text);
+        }
+        int before = Count();
+        GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+        if (!GC.TryStartNoGCRegion(64L << 20)) return "no no-GC region";
+        bool none;
+        try
+        {
+            for (int i = 0; i < 3; i++) runtime.CreateScriptEngine().Dispose();
+            for (int k = 0; k < 3; k++) runtime.CollectGarbage(true);
+        }
+        finally { none = System.Runtime.GCSettings.LatencyMode == System.Runtime.GCLatencyMode.NoGCRegion; if (none) GC.EndNoGCRegion(); }
+        if (!none) return "a .NET collection came";
+        // (the snapshot's own allocations may collect .NET's heap: V8's collections and its snapshot's are done by then)
+        int after = CountAfterCollected(runtime);
+        return $"before {before}, after {after}";
+    }
+
+    // (the snapshot of a heap already collected: its first step, V8's own collection, runs before any of its output)
+    static int CountAfterCollected(V8Runtime runtime)
+    {
+        using var stream = new MemoryStream(16 << 20);
+        runtime.WriteHeapSnapshot(stream);
+        return NativeContexts(Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length));
+    }
+
+    // (the nodes named "system / NativeContext": the strings table's index of that name, then the nodes' name field)
+    static int NativeContexts(string snapshot)
+    {
+        using var document = System.Text.Json.JsonDocument.Parse(snapshot);
+        var root = document.RootElement;
+        var fields = root.GetProperty("snapshot").GetProperty("meta").GetProperty("node_fields").EnumerateArray().Select(f => f.GetString()).ToList();
+        int width = fields.Count, nameField = fields.IndexOf("name");
+        var strings = root.GetProperty("strings").EnumerateArray().Select(s => s.GetString()).ToList();
+        int name = strings.IndexOf("system / NativeContext");
+        if (name < 0) return 0;
+        int count = 0, i = 0;
+        foreach (var value in root.GetProperty("nodes").EnumerateArray()) { if (i % width == nameField && value.GetInt32() == name) count++; i++; }
+        return count;
     }
 }

@@ -1,0 +1,71 @@
+diff --git a/ClearScriptV8/V8ContextImpl.cpp b/ClearScriptV8/V8ContextImpl.cpp
+index 894c78e..9bc0578 100644
+--- a/ClearScriptV8/V8ContextImpl.cpp
++++ b/ClearScriptV8/V8ContextImpl.cpp
+@@ -5393,6 +5393,12 @@ void V8ContextImpl::ImportValues(const std::vector<V8Value>& values, std::vector
+ 
+ //-----------------------------------------------------------------------------
+ 
++// SSRS2 (0064): the line and column offsets of the scripts this thread compiles (Ssrs2_SetScriptOffsets): a script
++// that is part of a larger text (an HTML document's inline script) compiled at its place there, V8's own lines and
++// columns (stacks, messages, the inspector's scriptParsed, coverage) the larger text's.
++thread_local int32_t g_Ssrs2ScriptLineOffset = 0;
++thread_local int32_t g_Ssrs2ScriptColumnOffset = 0;
++
+ v8::ScriptOrigin V8ContextImpl::CreateScriptOrigin(const V8DocumentInfo& documentInfo)
+ {
+     FROM_MAYBE_TRY
+@@ -5405,8 +5411,8 @@ v8::ScriptOrigin V8ContextImpl::CreateScriptOrigin(const V8DocumentInfo& documen
+ 
+         return CreateScriptOrigin(
+             FROM_MAYBE(CreateString(documentInfo.GetResourceName())),
+-            0,
+-            0,
++            g_Ssrs2ScriptLineOffset,
++            g_Ssrs2ScriptColumnOffset,
+             false,
+             -1,
+             (documentInfo.GetSourceMapUrl().GetLength() > 0) ? FROM_MAYBE(CreateString(documentInfo.GetSourceMapUrl())) : v8::Local<v8::String>(),
+diff --git a/ClearScriptV8/V8SplitProxyNative.cpp b/ClearScriptV8/V8SplitProxyNative.cpp
+index 16c05d9..e8ed3e7 100644
+--- a/ClearScriptV8/V8SplitProxyNative.cpp
++++ b/ClearScriptV8/V8SplitProxyNative.cpp
+@@ -4915,6 +4915,30 @@ NATIVE_ENTRY_POINT(int32_t) Ssrs2_LastThrownPlace(const char16_t** text, int32_t
+     return Ssrs2Calls::t_thrownPlace.empty() ? 0 : 1;
+ }
+ 
++// The line and column offsets of the scripts this thread compiles (0064): V8's ScriptOrigin line_offset and
++// column_offset (0-based) for every script, module or function compiled on this thread from a document of the host
++// (V8ScriptEngine's and V8Runtime's Compile, Execute, Evaluate), until set again; 0 and 0 by default. A host compiling
++// a text that is part of a larger one (an HTML document's inline script) sets them to the text's place there around the
++// compile and back to 0 after: the script's lines and columns are then the larger text's in V8's stacks and messages, in
++// the inspector's Debugger.scriptParsed (startLine, startColumn) and its locations, and in coverage's offsets, without
++// padding the text. The offsets are part of V8's compilation cache's key; a host that keeps compiled scripts keeps them
++// by their offsets too. 1: set; -1: a negative offset.
++//
++//   int32_t Ssrs2_SetScriptOffsets(int32_t line, int32_t column);
++extern thread_local int32_t g_Ssrs2ScriptLineOffset;
++extern thread_local int32_t g_Ssrs2ScriptColumnOffset;
++
++NATIVE_ENTRY_POINT(int32_t) Ssrs2_SetScriptOffsets(int32_t line, int32_t column) noexcept
++{
++    if (line < 0 || column < 0)
++    {
++        return -1;
++    }
++    g_Ssrs2ScriptLineOffset = line;
++    g_Ssrs2ScriptColumnOffset = column;
++    return 1;
++}
++
+ // An isolate's stack traces for exceptions no script catches (0063): V8's own setting
+ // (v8::Isolate::SetCaptureStackTraceForUncaughtExceptions, detailed frames), for the isolate entered on this thread:
+ // frames > 0 captures up to that many frames with the message of each throw that reaches the host, 0 captures none.
+@@ -7562,6 +7586,7 @@ NATIVE_ENTRY_POINT(int32_t) Ssrs2_AddGlobalGetter(int32_t context, int32_t objec
+ #pragma comment(linker, "/EXPORT:Ssrs2_InstallInternalProperties=_Ssrs2_InstallInternalProperties@8")
+ #pragma comment(linker, "/EXPORT:Ssrs2_LastThrownPlace=_Ssrs2_LastThrownPlace@8")
+ #pragma comment(linker, "/EXPORT:Ssrs2_CaptureUncaughtStackTraces=_Ssrs2_CaptureUncaughtStackTraces@4")
++#pragma comment(linker, "/EXPORT:Ssrs2_SetScriptOffsets=_Ssrs2_SetScriptOffsets@8")
+ #pragma comment(linker, "/EXPORT:Ssrs2_InstallInterceptors=_Ssrs2_InstallInterceptors@8")
+ #pragma comment(linker, "/EXPORT:Ssrs2_InstallPrototypeSetup=_Ssrs2_InstallPrototypeSetup@8")
+ #pragma comment(linker, "/EXPORT:Ssrs2_InstallFunctionScriptId=_Ssrs2_InstallFunctionScriptId@8")

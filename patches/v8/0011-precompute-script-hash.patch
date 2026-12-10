@@ -1,0 +1,47 @@
+diff --git a/include/v8-ssrs2.h b/include/v8-ssrs2.h
+--- a/include/v8-ssrs2.h
++++ b/include/v8-ssrs2.h
+@@ -13,6 +13,7 @@ namespace v8 {
+ class Context;
+ class Isolate;
+ class Object;
++class Script;
+ 
+ namespace ssrs2 {
+ 
+@@ -93,6 +94,14 @@ V8_EXPORT bool SetDefaultLocale(Isolate* isolate, const char* locale);
+  */
+ V8_EXPORT void SeedRandom(Local<Context> context, uint32_t seed);
+ 
++/**
++ * SSRS2: the script's SHA-256 (the hex text an inspector reports with the script) computed now and kept on the script,
++ * as V8 keeps it once asked. A snapshot creator's script carries it into the blob (the serializer clears a script's line
++ * ends, not its hash), so an inspector enabled in an isolate started from the blob reads it in place of hashing the
++ * source again at each Debugger.enable. False when the script has no source to hash.
++ */
++V8_EXPORT bool PrecomputeScriptHash(Local<Script> script);
++
+ }  // namespace ssrs2
+ }  // namespace v8
+ 
+diff --git a/src/api/api.cc b/src/api/api.cc
+--- a/src/api/api.cc
++++ b/src/api/api.cc
+@@ -11656,6 +11656,17 @@ bool ssrs2::SetImmutableProto(Local<Object> object) {
+   return true;
+ }
+ 
++bool ssrs2::PrecomputeScriptHash(Local<Script> script) {
++  auto function = Utils::OpenDirectHandle(*script);
++  i::Isolate* i_isolate = i::Isolate::Current();
++  i::Tagged<i::Object> maybe_script = function->shared()->script();
++  if (!i::IsScript(maybe_script)) return false;
++  i::DirectHandle<i::Script> i_script(i::Cast<i::Script>(maybe_script),
++                                      i_isolate);
++  // forceForInspector: the hash the inspector asks for (Debugger.scriptParsed), an opaque origin's too.
++  return i::Script::GetScriptHash(i_isolate, i_script, true)->length() > 0;
++}
++
+ Maybe<bool> Exception::CaptureStackTrace(Local<Context> context,
+                                          Local<Object> object) {
+   auto i_isolate = i::Isolate::Current();

@@ -1,0 +1,70 @@
+diff --git a/src/inspector/v8-debugger.cc b/src/inspector/v8-debugger.cc
+--- a/src/inspector/v8-debugger.cc
++++ b/src/inspector/v8-debugger.cc
+@@ -164,11 +164,12 @@ std::vector<std::unique_ptr<V8DebuggerScript>> V8Debugger::getCompiledScripts(
+   for (size_t i = 0; i < scripts.size(); ++i) {
+     v8::Local<v8::debug::Script> script = scripts[i].Get(m_isolate);
+     if (!script->WasCompiled()) continue;
+-    if (!script->IsEmbedded()) {
+-      int contextId;
+-      if (!script->ContextId().To(&contextId)) continue;
+-      if (m_inspector->contextGroupId(contextId) != contextGroupId) continue;
+-    }
++    // SSRS2: a script read from the isolate's snapshot (embedded) is the embedder's, listed in no context group: its
++    // listing hashed its whole source at each Debugger.enable, and no client sees it.
++    if (script->IsEmbedded()) continue;
++    int contextId;
++    if (!script->ContextId().To(&contextId)) continue;
++    if (m_inspector->contextGroupId(contextId) != contextGroupId) continue;
+     result.push_back(std::make_unique<V8DebuggerScript>(
+         m_isolate, script, false, agent, m_inspector->client()));
+   }
+diff --git a/src/debug/debug-coverage.cc b/src/debug/debug-coverage.cc
+--- a/src/debug/debug-coverage.cc
++++ b/src/debug/debug-coverage.cc
+@@ -720,7 +720,11 @@ std::unique_ptr<Coverage> Coverage::Collect(
+   Script::Iterator script_it(isolate);
+   for (Tagged<Script> script = script_it.Next(); !script.is_null();
+        script = script_it.Next()) {
+-    if (script->IsUserJavaScript()) scripts.push_back(handle(script, isolate));
++    // SSRS2: not a script read from the isolate's snapshot (the embedder's, context data uninitialized): its functions
++    // are many and no client is told of it.
++    if (script->IsUserJavaScript() &&
++        script->context_data() != ReadOnlyRoots(isolate).uninitialized_symbol())
++      scripts.push_back(handle(script, isolate));
+   }
+ 
+   for (Handle<Script> script : scripts) {
+@@ -872,6 +876,14 @@ void Coverage::SelectMode(Isolate* isolate, debug::CoverageMode mode) {
+              o = heap_iterator.Next()) {
+           if (IsJSFunction(o)) {
+             Tagged<JSFunction> func = Cast<JSFunction>(o);
++            // SSRS2: a function of a script read from the isolate's snapshot is not counted (Collect leaves its
++            // script out): no feedback vector made for it here.
++            Tagged<Object> func_script = func->shared()->script();
++            if (IsScript(func_script) &&
++                Cast<Script>(func_script)->context_data() ==
++                    ReadOnlyRoots(isolate).uninitialized_symbol()) {
++              continue;
++            }
+             if (func->has_closure_feedback_cell_array()) {
+               funcs_needing_feedback_vector.push_back(
+                   Handle<JSFunction>(func, isolate));
+diff --git a/src/parsing/parse-info.cc b/src/parsing/parse-info.cc
+--- a/src/parsing/parse-info.cc
++++ b/src/parsing/parse-info.cc
+@@ -154,8 +154,12 @@ void UnoptimizedCompileFlags::SetFlagsForFunctionFromScript(
+   set_is_module(script->origin_options().IsModule());
+   DCHECK_IMPLIES(is_eval(), !is_module());
+ 
+-  set_block_coverage_enabled(block_coverage_enabled() &&
+-                             script->IsUserJavaScript());
++  // SSRS2: a function of a script read from the isolate's snapshot (the embedder's, context data uninitialized) is
++  // compiled without block counters: precise coverage leaves its script out (debug-coverage.cc), and its counters
++  // slowed every call of it while a client took coverage.
++  set_block_coverage_enabled(
++      block_coverage_enabled() && script->IsUserJavaScript() &&
++      script->context_data() != GetReadOnlyRoots().uninitialized_symbol());
+   if (is_toplevel() && script->compilation_kind() ==
+                            Script::CompilationKind::kFunctionConstructor) {
+     set_parse_restriction(ONLY_SINGLE_FUNCTION_LITERAL);

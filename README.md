@@ -37,6 +37,10 @@ the script changes in every source, `patches/clearscript-managed` changes:
   Process-wide, as the native side makes an agent through a callback that sees no runtime's flags. `test/Smoke` connects
   a client, is refused a second, and is refused again after the first leaves; without the setting the port accepts
   again.
+- the init step's result disposed (`0004-init-step-result-disposed.patch`): 0002's step (the generator object's `next()`)
+  answers an object, `{ value, done }`, which was left to its finalizer: its handle kept the engine's context in V8's
+  heap after the engine's disposal until .NET's collector came. Disposed at once, a disposed engine's context goes with
+  V8's collections alone. `test/Smoke` makes and disposes engines and counts the native contexts in a heap snapshot.
 
 The assemblies are not strong-named. The version they and the libraries state stays ClearScript's, 7.5.1.1: the
 managed side checks the library's against its own. The workflow's tests load each library through these assemblies.
@@ -105,7 +109,17 @@ plus `ReadClock(cells)`, floored. `cells[0]` is the clock (milliseconds since or
 `cells[0]` and raises `cells[1]` to match: the clock never goes back, never stands still while real time passes, and is
 never behind where the embedder's offset puts real time. `ReadClock` and `MonotonicMilliseconds` run on any thread
 without an isolate, so that the embedder's own clock reads (`performance.now()`) read as Date does. 0008's `SetClock` is
-unchanged. SSRS2's own changes (`0002`):
+unchanged. Then `0011-precompute-script-hash.patch`: `v8::ssrs2::PrecomputeScriptHash(script)` computes a
+script's SHA-256, the hash an inspector reports with it, and keeps it on the script, as V8 keeps it once asked: a
+snapshot creator's script carries it into the blob, so that an inspector enabled in an isolate started from the blob
+does not hash that source again at each `Debugger.enable`. Then `0012-snapshot-scripts-quiet.patch`: a script read from
+the isolate's snapshot (the embedder's, its context data uninitialized) is not listed by the inspector, not counted by
+precise coverage and compiled without block counters (which slowed each of its calls while a client took coverage).
+Then `0013-embedder-frames-hidden.patch`: the embedder's own frames are hidden from `Error.stack`,
+`Error.captureStackTrace`, `prepareStackTrace`'s CallSites and detailed stack traces, as an API function's frame is: a
+function of a script read from the snapshot, and the builtin that calls an API object callable as a function (its frame
+showed as `at Class.<anonymous> (<anonymous>)`); `--builtins-in-stack-traces` shows them. `test/Smoke` checks 0011 and
+0012 through an inspector client on a blob's script and a script of the page, and 0013 on a host delegate's call. SSRS2's own changes (`0002`):
 
 - Local time is UTC once the embedder gives V8 its ICU data (a server prints in UTC), and a date's fields are worked out
   without a time zone.
@@ -376,6 +390,21 @@ interceptor object's members through the global, still throws a strict assignmen
 context untouched, reads a get-only name 3,000 times from one function, finds it no own property of the global, and
 checks the refusals.
 
+`0060-snapshot-script-hash.patch`: the snapshot creator (0027) computes its script's hash before the blob is written
+(V8's 0011), so that the blob carries it. `0061-rejected-symbol.patch`: a promise rejected with a Symbol reached the
+host's rejection callback with no value (V8 hands a Symbol, which the value marshalling does not carry): it now comes
+with its own kinds, 4 (rejected without a handler) and 5 (a handler added after), and the Symbol's wrapper object.
+`0062-internal-properties.patch`: `Ssrs2_InstallInternalProperties(context, name)` installs a function that answers, from
+V8's public API, what an inspector lists as a value's internal properties: a promise's state and result, a bound
+function's target, a function's location, a weak collection's or an iterator's entries. `0063-thrown-place.patch`: where
+a direct call into script that threw threw (V8's message: script, line, column, then its stack trace's frames),
+`Ssrs2_LastThrownPlace`, so that a host reports a thrown value that is no Error (`throw 7`) at its place; and
+`Ssrs2_CaptureUncaughtStackTraces(frames)`, V8's own setting for the isolate entered on the thread.
+`0064-script-offsets.patch`: `Ssrs2_SetScriptOffsets(line, column)`, the line and column offsets of V8's ScriptOrigin for
+the scripts the thread compiles from a host document, until set again: a text that is part of a larger one (an HTML
+document's inline script) compiled at its place there, its lines and columns the larger text's in stacks, messages, the
+inspector and coverage, with no padding before it. `test/Smoke` checks each.
+
 V8 is built with ClearScript's settings and `v8_disallow_js_in_api_interrupts_is_checked=false` (ClearScript runs V8's
 nestable tasks and its own calls from its interrupt callback). Apart from local time, the changes keep the language's answers: `test/Smoke`
 checks a set of them against Node's on every platform, and SSRS2's output matched the one with ClearScript's own library
@@ -392,7 +421,10 @@ Linux V8 has its own C++ library (`use_custom_libcxx=true`, libc++ and libc++abi
 and linked into the library), without libc++'s hardening (`patches/v8/0007-no-libcxx-hardening.patch`); the library's
 own code (ClearScript's, `Unix/ClearScriptV8/Makefile`) is compiled by V8's clang against that libc++ as ThinLTO
 bitcode too and linked by V8's lld, so that V8 and the library are optimised as one program at the link. The library
-needs no C++ library of the system (`build.sh` checks it); Linux's links GCC's runtime statically, as before. On
+needs no C++ library of the system (`build.sh` checks it); on macOS it exports ClearScript's entry points alone
+(`exports-macos.txt`, an exported symbols list: V8's and libc++'s C++ symbols were exported too, 43,000, and the
+dynamic loader coalesced 11,000 weak definitions at each load: a library's load took 10.5 ms, 1.9 with the list;
+`build.sh` checks the count), as `--exclude-libs` leaves them on Linux; Linux's links GCC's runtime statically, as before. On
 Windows V8 keeps Microsoft's C++ library, which ClearScript's projects use (V8's API hands C++ library types across):
 ClearScript's project is built with V8's clang-cl and lld-link in place of Visual Studio's, its code ThinLTO bitcode
 too. Pointer compression and V8's sandbox stay off (ClearScript's array buffers and external memory live outside any

@@ -1,0 +1,97 @@
+diff --git a/ClearScriptV8/V8SplitProxyNative.cpp b/ClearScriptV8/V8SplitProxyNative.cpp
+index 733490b..6dcf7a4 100644
+--- a/ClearScriptV8/V8SplitProxyNative.cpp
++++ b/ClearScriptV8/V8SplitProxyNative.cpp
+@@ -3577,6 +3577,84 @@ NATIVE_ENTRY_POINT(int) Ssrs2_InstallImmutablePrototype(const char* holder, cons
+     return object->Set(context, v8::String::NewFromUtf8(isolate, name).ToLocalChecked(), function).IsJust() ? 1 : 0;
+ }
+ 
++// Internal properties (0062): internals(value) answers what V8's public API tells of value that no script can ask, as a
++// debugger lists it: a flat array of names and values, empty for a value with none. A promise: "PromiseState"
++// ("pending", "fulfilled" or "rejected") and, once settled, "PromiseResult". A function: "TargetFunction" for a bound
++// one (v8::Function::GetBoundFunction), "FunctionLocation" [script id, line, column] (0-based) for one with a script.
++// A Map, Set, WeakMap, WeakSet or one of their iterators: "Entries", an array (v8::Object::PreviewEntries: a weak
++// collection's live entries; an iterator's entries still to come, not consumed), and "EntriesAreKeyValue". The values
++// are V8's own; the host writes them as its protocol does. globalThis[holder][name] made internals, from inside a host
++// call: 1 when made, 0 outside a context.
++static void Ssrs2InternalProperties(const v8::FunctionCallbackInfo<v8::Value>& info)
++{
++    auto isolate = info.GetIsolate();
++    std::vector<v8::Local<v8::Value>> out;
++    auto add = [&](const char* name, v8::Local<v8::Value> value)
++    {
++        out.push_back(v8::String::NewFromUtf8(isolate, name).ToLocalChecked());
++        out.push_back(value);
++    };
++    if (info.Length() >= 1)
++    {
++        auto value = info[0];
++        if (value->IsPromise())
++        {
++            auto promise = value.As<v8::Promise>();
++            auto state = promise->State();
++            add("PromiseState", (state == v8::Promise::kPending) ? v8::String::NewFromUtf8Literal(isolate, "pending")
++                : (state == v8::Promise::kFulfilled) ? v8::String::NewFromUtf8Literal(isolate, "fulfilled") : v8::String::NewFromUtf8Literal(isolate, "rejected"));
++            if (state != v8::Promise::kPending)
++            {
++                add("PromiseResult", promise->Result());
++            }
++        }
++        else if (value->IsFunction())
++        {
++            auto function = value.As<v8::Function>();
++            auto target = function->GetBoundFunction();
++            if (target->IsFunction())
++            {
++                add("TargetFunction", target);
++            }
++            int line = function->GetScriptLineNumber(), column = function->GetScriptColumnNumber();
++            if ((line != v8::Function::kLineOffsetNotFound) && (column != v8::Function::kLineOffsetNotFound))
++            {
++                v8::Local<v8::Value> place[] = { v8::Integer::New(isolate, function->ScriptId()), v8::Integer::New(isolate, line), v8::Integer::New(isolate, column) };
++                add("FunctionLocation", v8::Array::New(isolate, place, 3));
++            }
++        }
++        else if (value->IsMap() || value->IsSet() || value->IsWeakMap() || value->IsWeakSet() || value->IsMapIterator() || value->IsSetIterator())
++        {
++            bool keyValue = false;
++            v8::Local<v8::Array> entries;
++            if (value.As<v8::Object>()->PreviewEntries(&keyValue).ToLocal(&entries))
++            {
++                add("Entries", entries);
++                add("EntriesAreKeyValue", v8::Boolean::New(isolate, keyValue));
++            }
++        }
++    }
++    info.GetReturnValue().Set(v8::Array::New(isolate, out.data(), out.size()));
++}
++
++NATIVE_ENTRY_POINT(int) Ssrs2_InstallInternalProperties(const char* holder, const char* name) noexcept
++{
++    auto isolate = v8::Isolate::TryGetCurrent();
++    if (isolate == nullptr || !isolate->InContext() || holder == nullptr || name == nullptr)
++    {
++        return 0;
++    }
++    v8::HandleScope scope(isolate);
++    auto context = isolate->GetCurrentContext();
++    auto object = Ssrs2Holder(isolate, context, holder);
++    v8::Local<v8::Function> function;
++    if (object.IsEmpty() || !v8::Function::New(context, Ssrs2InternalProperties, v8::Local<v8::Value>(), 1, v8::ConstructorBehavior::kThrow).ToLocal(&function))
++    {
++        return 0;
++    }
++    return object->Set(context, v8::String::NewFromUtf8(isolate, name).ToLocalChecked(), function).IsJust() ? 1 : 0;
++}
++
+ // Interceptor objects (0023): interceptorFactory(handler, flags) returns make(prototype), which makes an object whose indexed
+ // (flags 1) and string-named (flags 2) properties a script's handler answers through V8's interceptors
+ // (v8::ObjectTemplate::SetHandler), its prototype the one given. WebIDL's legacy platform objects (indexed and named
+@@ -7365,6 +7443,7 @@ NATIVE_ENTRY_POINT(int32_t) Ssrs2_AddGlobalGetter(int32_t context, int32_t objec
+ #pragma comment(linker, "/EXPORT:Ssrs2_InstallEntryContext=_Ssrs2_InstallEntryContext@8")
+ #pragma comment(linker, "/EXPORT:Ssrs2_SetImmutableGlobalPrototype=_Ssrs2_SetImmutableGlobalPrototype@4")
+ #pragma comment(linker, "/EXPORT:Ssrs2_InstallImmutablePrototype=_Ssrs2_InstallImmutablePrototype@8")
++#pragma comment(linker, "/EXPORT:Ssrs2_InstallInternalProperties=_Ssrs2_InstallInternalProperties@8")
+ #pragma comment(linker, "/EXPORT:Ssrs2_InstallInterceptors=_Ssrs2_InstallInterceptors@8")
+ #pragma comment(linker, "/EXPORT:Ssrs2_InstallPrototypeSetup=_Ssrs2_InstallPrototypeSetup@8")
+ #pragma comment(linker, "/EXPORT:Ssrs2_InstallFunctionScriptId=_Ssrs2_InstallFunctionScriptId@8")

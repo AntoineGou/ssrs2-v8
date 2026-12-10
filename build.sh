@@ -139,7 +139,10 @@ if [[ "$os" == linux ]]; then
 else
     # (V8's clang is not Xcode's: it is given the SDK)
     cxxflags+=" -isysroot $(xcrun --show-sdk-path)"
-    linkflags="-framework CoreFoundation $ltoflags"
+    # (ClearScript's entry points alone exported, as --exclude-libs leaves them on Linux: V8's C++ symbols and the C++
+    # library's were exported too, 43,370, and dyld coalesced 11,122 weak definitions at each load: dlopen 10.5 ms, 1.9
+    # with the list on osx-arm64, 2026-12-10)
+    linkflags="-framework CoreFoundation -Wl,-exported_symbols_list,$here/exports-macos.txt $ltoflags"
 fi
 out="$root/bin/Release/Unix"
 lib="$out/ClearScriptV8.$rid.$ext"
@@ -176,6 +179,10 @@ if [[ "$os" == linux ]]; then
     echo "Needs $needed"
     [[ "$needed" != *"libstdc++"* && "$needed" != *"libc++"* ]] || { echo "A C++ runtime of the system is needed"; exit 1; }
 else
+    # (ClearScript's entry points alone: exports-macos.txt)
+    exports=$(dyld_info -exports "$lib" | tail -n +3 | wc -l | tr -d ' ')
+    echo "Exports $exports symbols"
+    (( exports < 1000 )) || { echo "V8's symbols are exported: the link's exported symbols list is missing"; exit 1; }
     needed=$(otool -L "$lib" | tail -n +2 | awk '{print $1}' | tr '\n' ' ')
     echo "Needs $needed"
     [[ "$needed" != *"libc++"* ]] || { echo "The system's libc++ is needed"; exit 1; }

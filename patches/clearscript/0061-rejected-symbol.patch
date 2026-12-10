@@ -1,0 +1,35 @@
+diff --git a/ClearScriptV8/V8Context.h b/ClearScriptV8/V8Context.h
+index 6267b8b..139d9f1 100644
+--- a/ClearScriptV8/V8Context.h
++++ b/ClearScriptV8/V8Context.h
+@@ -49,7 +49,11 @@ public:
+         RejectedWithoutHandler,
+         HandlerAddedAfterRejection,
+         RejectedAfterSettlement,
+-        ResolvedAfterSettlement
++        ResolvedAfterSettlement,
++        // SSRS2 (0061): the two first with a Symbol as the reason, handed over as its wrapper object (ExportValue has no
++        // form for a Symbol: it arrived undefined); a reason that is a wrapper object itself keeps the first kinds
++        RejectedWithoutHandlerSymbol,
++        HandlerAddedAfterRejectionSymbol
+     };
+ 
+     struct Options final
+diff --git a/ClearScriptV8/V8ContextImpl.cpp b/ClearScriptV8/V8ContextImpl.cpp
+index 1c36840..894c78e 100644
+--- a/ClearScriptV8/V8ContextImpl.cpp
++++ b/ClearScriptV8/V8ContextImpl.cpp
+@@ -1710,6 +1710,13 @@ void V8ContextImpl::InvokePromiseRejectionCallback(PromiseRejectionEventKind kin
+         V8Value::Decoded decodedPromise;
+         promise.Decode(decodedPromise);
+ 
++        // SSRS2 (0061): a Symbol reason as its wrapper object, the kind saying so (a Symbol exported as undefined)
++        if (!hValue.IsEmpty() && hValue->IsSymbol() && ((kind == PromiseRejectionEventKind::RejectedWithoutHandler) || (kind == PromiseRejectionEventKind::HandlerAddedAfterRejection)))
++        {
++            hValue = v8::SymbolObject::New(m_spIsolateImpl->Ssrs2GetIsolate(), hValue.As<v8::Symbol>());
++            kind = (kind == PromiseRejectionEventKind::RejectedWithoutHandler) ? PromiseRejectionEventKind::RejectedWithoutHandlerSymbol : PromiseRejectionEventKind::HandlerAddedAfterRejectionSymbol;
++        }
++
+         auto value = !hValue.IsEmpty() ? ExportValue(hValue) : V8Value(V8Value::Null);
+         V8Value::Decoded decodedValue;
+         value.Decode(decodedValue);

@@ -1,0 +1,10 @@
+# The symbols the macOS library exports (build.sh: -exported_symbols_list): ClearScript's C entry points, its
+# managed side's and the host's, as --exclude-libs leaves them on Linux. V8's and the C++ library's symbols stay inside.
+_Ssrs2*
+_V8*
+_Std*
+_Memory_*
+_NativeCallback_*
+_HostException_*
+_ssrs2_icu_data*
+_g_Ssrs2*

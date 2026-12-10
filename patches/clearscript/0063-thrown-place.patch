@@ -1,0 +1,153 @@
+diff --git a/ClearScriptV8/V8SplitProxyNative.cpp b/ClearScriptV8/V8SplitProxyNative.cpp
+index 6dcf7a4..16c05d9 100644
+--- a/ClearScriptV8/V8SplitProxyNative.cpp
++++ b/ClearScriptV8/V8SplitProxyNative.cpp
+@@ -4698,6 +4698,81 @@ namespace Ssrs2Calls
+ {
+     enum : int32_t { kCheckpoint = 1 };
+ 
++    // (0063) Where the last call into script that threw on this thread threw: V8's message for the throw, its script's
++    // resource name, line (1-based) and start column (0-based), then its stack trace's frames as V8 writes an Error's
++    // stack lines ("    at name (script:line:column)"), the trace there when the isolate captures one for uncaught
++    // exceptions (Ssrs2_CaptureUncaughtStackTraces). Cleared at each call that catches; read by Ssrs2_LastThrownPlace.
++    thread_local std::u16string t_thrownPlace;
++
++    static void AppendUtf16(v8::Isolate* isolate, std::u16string& out, v8::Local<v8::Value> value)
++    {
++        v8::Local<v8::String> text;
++        if (value.IsEmpty() || !value->IsString())
++        {
++            return;
++        }
++        text = value.As<v8::String>();
++        auto start = out.size();
++        out.resize(start + static_cast<size_t>(text->Length()));
++        text->WriteV2(isolate, 0, static_cast<uint32_t>(text->Length()), reinterpret_cast<uint16_t*>(&out[start]));
++    }
++
++    static void AppendNumber(std::u16string& out, int value)
++    {
++        for (char c : std::to_string(value))
++        {
++            out.push_back(static_cast<char16_t>(c));
++        }
++    }
++
++    static void KeepThrownPlace(v8::Isolate* isolate, v8::Local<v8::Context> context, v8::Local<v8::Message> message)
++    {
++        t_thrownPlace.clear();
++        if (message.IsEmpty())
++        {
++            return;
++        }
++        AppendUtf16(isolate, t_thrownPlace, message->GetScriptResourceName());
++        t_thrownPlace.push_back(u'\t');
++        AppendNumber(t_thrownPlace, message->GetLineNumber(context).FromMaybe(0));
++        t_thrownPlace.push_back(u'\t');
++        AppendNumber(t_thrownPlace, message->GetStartColumn(context).FromMaybe(0));
++        auto trace = message->GetStackTrace();
++        if (trace.IsEmpty())
++        {
++            return;
++        }
++        for (int i = 0; i < trace->GetFrameCount(); i++)
++        {
++            auto frame = trace->GetFrame(isolate, i);
++            t_thrownPlace.append(u"\n    at ");
++            auto name = frame->GetFunctionName();
++            bool named = !name.IsEmpty() && name->Length() > 0;
++            if (named)
++            {
++                AppendUtf16(isolate, t_thrownPlace, name);
++                t_thrownPlace.append(u" (");
++            }
++            auto script = frame->GetScriptNameOrSourceURL();
++            if (!script.IsEmpty() && script->Length() > 0)
++            {
++                AppendUtf16(isolate, t_thrownPlace, script);
++            }
++            else
++            {
++                t_thrownPlace.append(u"<anonymous>");
++            }
++            t_thrownPlace.push_back(u':');
++            AppendNumber(t_thrownPlace, frame->GetLineNumber());
++            t_thrownPlace.push_back(u':');
++            AppendNumber(t_thrownPlace, frame->GetColumn());
++            if (named)
++            {
++                t_thrownPlace.push_back(u')');
++            }
++        }
++    }
++
+     // (0033) The call itself, in the current context, for Ssrs2_Call and Ssrs2_CallIn. The answer is read, and what was
+     // thrown is put under handle 2, only after the microtask checkpoint the caller asked for: a job run there may call
+     // into script through here again.
+@@ -4736,8 +4811,9 @@ namespace Ssrs2Calls
+                 {
+                     return -1;
+                 }
+-                // (thrown, by the function or while an argument was made)
++                // (thrown, by the function or while an argument was made; where, kept: 0063)
+                 thrown = tryCatch.Exception();
++                KeepThrownPlace(isolate, context, tryCatch.Message());
+             }
+         }
+         if ((flags & kCheckpoint) && isolate->GetMicrotasksPolicy() != v8::MicrotasksPolicy::kScoped)
+@@ -4817,6 +4893,46 @@ NATIVE_ENTRY_POINT(int) Ssrs2_Call(int32_t function, int32_t receiver, const Ssr
+     return Ssrs2Calls::Invoke(isolate, isolate->GetCurrentContext(), function, receiver, args, count, 0, result);
+ }
+ 
++// Where the last call into script that threw threw (0063).
++//
++//   int32_t Ssrs2_LastThrownPlace(const char16_t** text, int32_t* length);
++//
++// After Ssrs2_Call or Ssrs2_CallIn answered 0 (it threw), the place of the throw as V8's message has it: "<script>\t
++// <line>\t<column>" (the script's resource name, the line 1-based, the column 0-based), then a line per frame of the
++// message's stack trace, "    at <name> (<script>:<line>:<column>)" as V8 writes an Error's (no frames unless the isolate
++// captures them for uncaught exceptions: Ssrs2_CaptureUncaughtStackTraces). A host that reports a thrown value that is
++// no Error (throw 7: it has no stack of its own, and the stack under the host's call is the host's task runner) tells
++// the throw's place and frames, as a browser does. 1 and the text (the thread's, until its next call into script) where
++// the last such call threw; 0 and "" otherwise (cleared at each call that throws, then kept). Any thread; no isolate.
++NATIVE_ENTRY_POINT(int32_t) Ssrs2_LastThrownPlace(const char16_t** text, int32_t* length) noexcept
++{
++    if (text == nullptr || length == nullptr)
++    {
++        return -1;
++    }
++    *text = Ssrs2Calls::t_thrownPlace.c_str();
++    *length = static_cast<int32_t>(Ssrs2Calls::t_thrownPlace.size());
++    return Ssrs2Calls::t_thrownPlace.empty() ? 0 : 1;
++}
++
++// An isolate's stack traces for exceptions no script catches (0063): V8's own setting
++// (v8::Isolate::SetCaptureStackTraceForUncaughtExceptions, detailed frames), for the isolate entered on this thread:
++// frames > 0 captures up to that many frames with the message of each throw that reaches the host, 0 captures none.
++// DevTools' Runtime domain sets it too while enabled, and leaves it off when disabled: a host that wants it calls this
++// again then. 1: set; -1: no isolate entered on this thread.
++//
++//   int32_t Ssrs2_CaptureUncaughtStackTraces(int32_t frames);
++NATIVE_ENTRY_POINT(int32_t) Ssrs2_CaptureUncaughtStackTraces(int32_t frames) noexcept
++{
++    auto isolate = v8::Isolate::TryGetCurrent();
++    if (isolate == nullptr)
++    {
++        return -1;
++    }
++    isolate->SetCaptureStackTraceForUncaughtExceptions(frames > 0, frames > 0 ? frames : 10, v8::StackTrace::kDetailed);
++    return 1;
++}
++
+ // A call into script with the context entered by the library (0033).
+ //
+ //   int Ssrs2_CallIn(int32_t context, int32_t function, int32_t receiver, const Value* args, int32_t count, int32_t flags, Value* result);
+@@ -7444,6 +7560,8 @@ NATIVE_ENTRY_POINT(int32_t) Ssrs2_AddGlobalGetter(int32_t context, int32_t objec
+ #pragma comment(linker, "/EXPORT:Ssrs2_SetImmutableGlobalPrototype=_Ssrs2_SetImmutableGlobalPrototype@4")
+ #pragma comment(linker, "/EXPORT:Ssrs2_InstallImmutablePrototype=_Ssrs2_InstallImmutablePrototype@8")
+ #pragma comment(linker, "/EXPORT:Ssrs2_InstallInternalProperties=_Ssrs2_InstallInternalProperties@8")
++#pragma comment(linker, "/EXPORT:Ssrs2_LastThrownPlace=_Ssrs2_LastThrownPlace@8")
++#pragma comment(linker, "/EXPORT:Ssrs2_CaptureUncaughtStackTraces=_Ssrs2_CaptureUncaughtStackTraces@4")
+ #pragma comment(linker, "/EXPORT:Ssrs2_InstallInterceptors=_Ssrs2_InstallInterceptors@8")
+ #pragma comment(linker, "/EXPORT:Ssrs2_InstallPrototypeSetup=_Ssrs2_InstallPrototypeSetup@8")
+ #pragma comment(linker, "/EXPORT:Ssrs2_InstallFunctionScriptId=_Ssrs2_InstallFunctionScriptId@8")

@@ -1,0 +1,18 @@
+diff --git a/ClearScriptV8/V8IsolateImpl.cpp b/ClearScriptV8/V8IsolateImpl.cpp
+--- a/ClearScriptV8/V8IsolateImpl.cpp
++++ b/ClearScriptV8/V8IsolateImpl.cpp
+@@ -675,6 +675,14 @@ size_t V8IsolateImpl::Ssrs2MakeSnapshot(const uint16_t* pName, int nameLength, c
+                         v8::ScriptOrigin origin(hName);
+                         v8::ScriptCompiler::Source source(hCode, origin);
+                         succeeded = v8::ScriptCompiler::Compile(hContext, &source).ToLocal(&hScript) && hScript->Run(hContext).ToLocal(&hResult);
++
++                        // SSRS2 (0060): the script's hash computed here and kept on it, into the blob: an inspector
++                        // lists the blob's script at each Debugger.enable, and hashed its source each time (an embedder's script:
++                        // a script of some megabytes converted and hashed in every debugged isolate started from the blob).
++                        if (succeeded)
++                        {
++                            v8::ssrs2::PrecomputeScriptHash(hScript);
++                        }
+                     }
+ 
+                     if (hasSetup)

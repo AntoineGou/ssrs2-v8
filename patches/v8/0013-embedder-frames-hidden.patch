@@ -1,0 +1,56 @@
+diff --git a/src/execution/isolate.cc b/src/execution/isolate.cc
+index 7ef4446..1a1b55b 100644
+--- a/src/execution/isolate.cc
++++ b/src/execution/isolate.cc
+@@ -975,6 +975,24 @@ int GetGeneratorBytecodeOffset(
+          (BytecodeArray::kHeaderSize - kHeapObjectTag);
+ }
+ 
++// SSRS2: whether a function is the embedder's own in a stack trace: of a script read from the isolate's snapshot (the
++// startup serializer leaves its context data uninitialized: the embedder's bundle, as v8-debugger.cc and
++// debug-coverage.cc leave it out), or the builtin that calls an API object callable as a function or constructor (its
++// frame showed as "at Class.<anonymous> (<anonymous>)" between the caller and what the callback called). Hidden from
++// Error.stack, Error.captureStackTrace, the CallSites of prepareStackTrace and detailed stack traces, as an API
++// function's frame is; --builtins-in-stack-traces shows them.
++static bool Ssrs2IsEmbedderFunction(Isolate* isolate,
++                                    Tagged<SharedFunctionInfo> shared) {
++  if (shared->HasBuiltinId()) {
++    Builtin builtin = shared->builtin_id();
++    return builtin == Builtin::kHandleApiCallAsFunctionDelegate ||
++           builtin == Builtin::kHandleApiCallAsConstructorDelegate;
++  }
++  Tagged<Object> script = shared->script();
++  return IsScript(script) && Cast<Script>(script)->context_data() ==
++                                 ReadOnlyRoots(isolate).uninitialized_symbol();
++}
++
+ class CallSiteBuilder {
+  public:
+   CallSiteBuilder(Isolate* isolate, FrameSkipMode mode, uint32_t limit,
+@@ -1201,6 +1219,13 @@ class CallSiteBuilder {
+     // exposed, in which case the native flag is set.
+     // The --builtins-in-stack-traces command line flag allows including
+     // internal call sites in the stack trace for debugging purposes.
++    // SSRS2: not the embedder's own frames (Ssrs2IsEmbedderFunction): a function of a script read from the isolate's
++    // snapshot, nor the call of an API object callable as a function (a native builtin, so shown below), which the
++    // stack showed though an API function's own frame is hidden.
++    if (!v8_flags.builtins_in_stack_traces &&
++        Ssrs2IsEmbedderFunction(isolate_, function->shared())) {
++      return false;
++    }
+     if (!v8_flags.builtins_in_stack_traces &&
+         !function->shared()->IsUserJavaScript()) {
+       return function->shared()->native() ||
+@@ -1952,6 +1977,12 @@ class StackFrameBuilder {
+     if (index_ >= limit_) return false;
+     // Skip frames that aren't subject to debugging.
+     if (!summary.is_subject_to_debugging()) return true;
++    // SSRS2: nor the embedder's own (Ssrs2IsEmbedderFunction), as Error.stack leaves them out.
++    if (summary.IsJavaScript() && !v8_flags.builtins_in_stack_traces &&
++        Ssrs2IsEmbedderFunction(isolate_,
++                                summary.AsJavaScript().function()->shared())) {
++      return true;
++    }
+     DirectHandle<StackFrameInfo> frame = summary.CreateStackFrameInfo();
+     frames_ = FixedArray::SetAndGrow(isolate_, frames_, index_++, frame);
+     return true;
