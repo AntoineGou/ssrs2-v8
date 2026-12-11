@@ -3896,7 +3896,7 @@ static class DisposedContexts
         }
         int before = Count();
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
-        if (!GC.TryStartNoGCRegion(64L << 20)) return "no no-GC region";
+        if (!StartNoGc()) return "no no-GC region";
         bool none;
         try
         {
@@ -3908,6 +3908,18 @@ static class DisposedContexts
         // (the snapshot's own allocations may collect .NET's heap: V8's collections and its snapshot's are done by then)
         int after = CountAfterCollected(runtime);
         return $"before {before}, after {after}";
+    }
+
+    // (a region .NET takes no collection in: the largest of these sizes the process allows; a 32-bit process refuses the
+    // larger ones with ArgumentOutOfRangeException, its segments being smaller: win-x86 and linux-arm, 2026-12-11)
+    static bool StartNoGc()
+    {
+        foreach (var megabytes in new[] { 64, 16, 8, 4 })
+        {
+            try { if (GC.TryStartNoGCRegion((long)megabytes << 20)) return true; }
+            catch (ArgumentOutOfRangeException) { }
+        }
+        return false;
     }
 
     // (the snapshot of a heap already collected: its first step, V8's own collection, runs before any of its output)
