@@ -27,6 +27,8 @@ if (IsolateLifetimes.IsChild) return IsolateLifetimes.Child();
 // (patches/clearscript/0055's check, the same way: a child process makes the process's snapshot blob alone)
 if (CreatorWorkers.IsChild) return CreatorWorkers.Child(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First());
 // (patches/v8/0012's check, the same way: a child process makes its own blob and lists its scripts through an inspector)
+// (patches/clearscript/0065's blob check, the same way: a child process makes its own blob, 0027's being this one's)
+if (LazyGlobalsBlob.IsChild) { Console.WriteLine("lazy blob: " + LazyGlobals.CheckSnapshot(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First())); return 0; }
 if (EmbeddedScripts.IsChild) { Console.WriteLine("embedded scripts: " + EmbeddedScripts.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First())); return 0; }
 // (patches/clearscript/0027, first: a process makes one snapshot blob and every isolate made after it starts from it)
 var snapshot = SnapshotContexts.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First());
@@ -158,6 +160,13 @@ var scriptOffsets = ScriptOffsets.Check(Directory.GetFiles(AppContext.BaseDirect
 Console.WriteLine($"script offsets: {scriptOffsets}");
 var disposedContexts = DisposedContexts.Check();
 Console.WriteLine($"disposed contexts: {disposedContexts}");
+var lazySnapshot = LazyGlobalsBlob.Check();
+var lazy = LazyGlobals.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First());
+Console.WriteLine($"lazy globals: {lazy} | {lazySnapshot}");
+var keptCleared = KeptObjectsCleared.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First());
+Console.WriteLine($"kept objects cleared: {keptCleared}");
+var loadLater = ImportsLoadedLater.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First());
+Console.WriteLine($"imports loaded later: {loadLater}");
 if (answer == expected && offset == 0 && calls == HostCalls.Expected && modules == Modules.Expected && microtasks == Microtasks.Expected && realms == CreationContexts.Expected
     && scheduled == ImportSchedulers.Expected && heap == HeapLimits.Expected && referrer == KeptReferrers.Expected && codeLike == CodeLikes.Expected && undetectable == Undetectables.Expected && noReferrer == NoReferrers.Expected && incumbent == Incumbents.Expected
     && evalCallers == EvalCallers.Expected && links == ContextLinks.Expected && wasmMemory == WasmMemoryLimits.Expected
@@ -176,8 +185,9 @@ if (answer == expected && offset == 0 && calls == HostCalls.Expected && modules 
     && clockCells == ClockCells.Expected && queried == QueryObjects.Expected && thrownSymbols == ThrownSymbols.Expected && members == GlobalMembers.Expected && oneClient == DebugAgentOneClient.Expected
     && embeddedScripts == EmbeddedScripts.Expected && embedderFrames == EmbedderFrames.Expected && rejectedSymbols == RejectedSymbols.Expected
     && internalProperties == InternalProperties.Expected && thrownPlaces == ThrownPlaces.Expected && scriptOffsets == ScriptOffsets.Expected
-    && disposedContexts == DisposedContexts.Expected) return 0;
-Console.Error.WriteLine($"expected:\n{expected}\ntime zone offset 0\nhost calls: {HostCalls.Expected}\nmodules: {Modules.Expected}\nmicrotasks: {Microtasks.Expected}\ncreation contexts: {CreationContexts.Expected}\nimport scheduler: {ImportSchedulers.Expected}\nheap limit: {HeapLimits.Expected}\nkept referrer: {KeptReferrers.Expected}\ncode-like: {CodeLikes.Expected}\nundetectable: {Undetectables.Expected}\nno referrer: {NoReferrers.Expected}\nincumbent: {Incumbents.Expected}\neval callers: {EvalCallers.Expected}\ncontext links: {ContextLinks.Expected}\nwasm memory limit: {WasmMemoryLimits.Expected}\ncode generation check: {CodeGenChecks.Expected}\nentry context: {EntryContexts.Expected}\nimmutable global prototype: {ImmutableGlobals.Expected}\nimmutable prototype: {ImmutablePrototypes.Expected}\ninterceptors: {InterceptorObjects.Expected}\nprototype setup: {PrototypeSetups.Expected}\nfunction script id: {FunctionScriptIds.Expected}\nstring arena: {StringArenas.Expected}\nhandles and calls: {HandlesAndCalls.Expected}\ninterceptor tables: {InterceptorTables.Expected}\ninterceptor table guards: {InterceptorTableGuards.Expected}\ncode generation host check: {CodeGenHostChecks.Expected}\ncode-like sources: {CodeLikeSources.Expected}\ncalls in a context: {CallsInContext.Expected}\nimmutable prototype by handle: {ImmutablePrototypesByHandle.Expected}\nproxy kind and target: {ProxyKinds.Expected}\nimport host scheduler: {ImportHostSchedulers.Expected}\nnamed host interceptors: {NamedHostInterceptors.Expected}\ntable queries: {TableQueries.Expected}\nsecurity tokens: {SecurityTokens.Expected}\ncode-like objects: {CodeLikeObjects.Expected}\nsealed read-only space: {SealedReadOnlySpace.Expected}\nrecording functions: {RecordingFunctions.Expected}\ndirect calls in place: {DirectCallsInPlace.Expected}\ntyped calls: {TypedCalls.Expected}\nwatched objects: {WatchedObjects.Expected}\nstring arena limits: {ArenaLimits.Expected}\ncollect once: {CollectOnce.Expected}\npage environment: {PageEnvironment.Expected}\nisolate lifetimes: {IsolateLifetimes.Expected}\nruntimes side by side: {RuntimesSideBySide.Expected}\ncreator workers: {CreatorWorkers.Expected}\nno internal global: {NoInternalGlobals.Expected}\nclock cells: {ClockCells.Expected}\nquery objects: {QueryObjects.Expected}\nthrown symbol: {ThrownSymbols.Expected}\nglobal members: {GlobalMembers.Expected}\ndebug agent one client: {DebugAgentOneClient.Expected}\nembedded scripts: {EmbeddedScripts.Expected}\nembedder frames: {EmbedderFrames.Expected}\nrejected symbols: {RejectedSymbols.Expected}\ninternal properties: {InternalProperties.Expected}\nthrown places: {ThrownPlaces.Expected.Replace("\n", "\\n").Replace("\t", "\\t")}\nscript offsets: {ScriptOffsets.Expected}\ndisposed contexts: {DisposedContexts.Expected}");
+    && disposedContexts == DisposedContexts.Expected && lazy == LazyGlobals.Expected && lazySnapshot == LazyGlobals.ExpectedSnapshot
+    && keptCleared == KeptObjectsCleared.Expected && loadLater == ImportsLoadedLater.Expected) return 0;
+Console.Error.WriteLine($"expected:\n{expected}\ntime zone offset 0\nhost calls: {HostCalls.Expected}\nmodules: {Modules.Expected}\nmicrotasks: {Microtasks.Expected}\ncreation contexts: {CreationContexts.Expected}\nimport scheduler: {ImportSchedulers.Expected}\nheap limit: {HeapLimits.Expected}\nkept referrer: {KeptReferrers.Expected}\ncode-like: {CodeLikes.Expected}\nundetectable: {Undetectables.Expected}\nno referrer: {NoReferrers.Expected}\nincumbent: {Incumbents.Expected}\neval callers: {EvalCallers.Expected}\ncontext links: {ContextLinks.Expected}\nwasm memory limit: {WasmMemoryLimits.Expected}\ncode generation check: {CodeGenChecks.Expected}\nentry context: {EntryContexts.Expected}\nimmutable global prototype: {ImmutableGlobals.Expected}\nimmutable prototype: {ImmutablePrototypes.Expected}\ninterceptors: {InterceptorObjects.Expected}\nprototype setup: {PrototypeSetups.Expected}\nfunction script id: {FunctionScriptIds.Expected}\nstring arena: {StringArenas.Expected}\nhandles and calls: {HandlesAndCalls.Expected}\ninterceptor tables: {InterceptorTables.Expected}\ninterceptor table guards: {InterceptorTableGuards.Expected}\ncode generation host check: {CodeGenHostChecks.Expected}\ncode-like sources: {CodeLikeSources.Expected}\ncalls in a context: {CallsInContext.Expected}\nimmutable prototype by handle: {ImmutablePrototypesByHandle.Expected}\nproxy kind and target: {ProxyKinds.Expected}\nimport host scheduler: {ImportHostSchedulers.Expected}\nnamed host interceptors: {NamedHostInterceptors.Expected}\ntable queries: {TableQueries.Expected}\nsecurity tokens: {SecurityTokens.Expected}\ncode-like objects: {CodeLikeObjects.Expected}\nsealed read-only space: {SealedReadOnlySpace.Expected}\nrecording functions: {RecordingFunctions.Expected}\ndirect calls in place: {DirectCallsInPlace.Expected}\ntyped calls: {TypedCalls.Expected}\nwatched objects: {WatchedObjects.Expected}\nstring arena limits: {ArenaLimits.Expected}\ncollect once: {CollectOnce.Expected}\npage environment: {PageEnvironment.Expected}\nisolate lifetimes: {IsolateLifetimes.Expected}\nruntimes side by side: {RuntimesSideBySide.Expected}\ncreator workers: {CreatorWorkers.Expected}\nno internal global: {NoInternalGlobals.Expected}\nclock cells: {ClockCells.Expected}\nquery objects: {QueryObjects.Expected}\nthrown symbol: {ThrownSymbols.Expected}\nglobal members: {GlobalMembers.Expected}\ndebug agent one client: {DebugAgentOneClient.Expected}\nembedded scripts: {EmbeddedScripts.Expected}\nembedder frames: {EmbedderFrames.Expected}\nrejected symbols: {RejectedSymbols.Expected}\ninternal properties: {InternalProperties.Expected}\nthrown places: {ThrownPlaces.Expected.Replace("\n", "\\n").Replace("\t", "\\t")}\nscript offsets: {ScriptOffsets.Expected}\ndisposed contexts: {DisposedContexts.Expected}\nlazy globals: {LazyGlobals.Expected} | {LazyGlobals.ExpectedSnapshot}\nkept objects cleared: {KeptObjectsCleared.Expected}\nimports loaded later: {ImportsLoadedLater.Expected}");
 return 1;
 
 // patches/clearscript/0012: an import() in code a kept script made (a Function's, here called from the host, outside any
@@ -3943,5 +3953,263 @@ static class DisposedContexts
         int count = 0, i = 0;
         foreach (var value in root.GetProperty("nodes").EnumerateArray()) { if (i % width == nameField && value.GetInt32() == name) count++; i++; }
         return count;
+    }
+}
+
+// patches/clearscript/0065: Ssrs2_InstallLazyGlobals(holder, name), from inside a host call, makes
+// globalThis[holder][name] = lazyGlobals(target, names, installer), which makes each name a lazy data property of the
+// target (V8's Object::SetLazyDataProperty, as Chrome makes a window's interface objects): writable, configurable, not
+// enumerable, its value installer(name)'s answer at its first read. Checked with toy installers: the count made, the
+// names listed in order without calling the installer, a descriptor read calling it once and answering a data
+// descriptor, later reads (a bare name in a function read 3,000 times) never calling it again, a store before any read
+// replacing it uncalled, a throwing installer's exception thrown at each read and the name left lazy, the installer
+// called with no receiver, an installer that defines or deletes the name itself answering for it with the attributes it
+// defined (V8 requires the accessor still there when the getter returns; a define reads the property first, so the
+// installer is asked again inside it), and the refusal (-1) of arguments of other types.
+// While the snapshot's script runs, the global's ssrs2LazyGlobals is the same function: the lazy properties it makes are
+// the blob's, answered in a context read from the blob by the installer kept there, and the function is gone there.
+// (2026-12-14: a context's interface objects made at their first read, 2.49 MB of V8 heap a context otherwise.)
+static unsafe class LazyGlobals
+{
+    public const string Expected = "3 A,B,C 0 true,false,true,made A 1 made A 1 made B:3000:2 5:2:true,false,true 3 thrown T:thrown T:4:true made D,made E,true -1 other:made X";
+    public const string ExpectedSnapshot = "blob:true 0 made P:made P:1 undefined";
+
+    static (nint handle, Func<string, int, nint> export) Load(string library)
+    {
+        var handle = NativeLibrary.Load(library);
+        return (handle, (name, bytes) => NativeLibrary.TryGetExport(handle, name, out var e) || NativeLibrary.TryGetExport(handle, "_" + name + "@" + bytes, out e) ? e : 0);
+    }
+
+    public static string Check(string library)
+    {
+        var (_, export) = Load(library);
+        var installExport = export("Ssrs2_InstallLazyGlobals", 8);
+        if (installExport == 0) return "export missing";
+        var install = (delegate* unmanaged[Stdcall]<byte*, byte*, int>)installExport;
+        using var runtime = new V8Runtime();
+        using var first = runtime.CreateScriptEngine();
+                Func<bool> give = () => { fixed (byte* h = "__toy\0"u8, n = "lazy\0"u8) return install(h, n) == 1; };
+        first.AddHostObject("give", give);
+        var result = (string)first.Evaluate("""
+            give();
+            const lazy = __toy.lazy;
+            let calls = 0;
+            const made = lazy(globalThis, ['A', 'B', 'C'], name => { calls++; return 'made ' + name; });
+            const names = Object.getOwnPropertyNames(globalThis).slice(-3).join(',');
+            const listed = calls;
+            const d = Object.getOwnPropertyDescriptor(globalThis, 'A');
+            const described = [d.writable, d.enumerable, d.configurable, d.value].join(',') + ' ' + calls;
+            const again = A + ' ' + calls;
+            function readB() { return B; }
+            let n = 0; for (let i = 0; i < 3000; i++) if (readB() === 'made B') n++;
+            const loop = readB() + ':' + n + ':' + calls;
+            C = 5;
+            const c = Object.getOwnPropertyDescriptor(globalThis, 'C');
+            const stored = C + ':' + calls + ':' + [c.writable, c.enumerable, c.configurable].join(',');
+            let tries = 0;
+            lazy(globalThis, ['T'], name => { tries++; throw new Error('thrown ' + name); });
+            const caught = [];
+            for (let i = 0; i < 2; i++) try { T; caught.push('none'); } catch (e) { caught.push(e.message); }
+            const thrown = caught.join(':') + ':' + (calls + tries) + ':' + Object.hasOwn(globalThis, 'T');
+            // (a define reads the property first: the installer is asked again inside, and answers what it has so far)
+            let inside = false;
+            lazy(globalThis, ['D', 'E'], name => {
+              if (inside) return 'inner';
+              inside = true;
+              if (name === 'D') Object.defineProperty(globalThis, name, { value: 'own', writable: true, enumerable: true, configurable: true }); else delete globalThis[name];
+              inside = false;
+              return 'made ' + name;
+            });
+            const self = D + ',' + E + ',' + Object.getOwnPropertyDescriptor(globalThis, 'D').enumerable;
+            [made, names, listed, described, again, loop, stored, made, thrown, self, lazy(1, 2, 3)].join(' ')
+            """);
+        // (the installer called with no receiver and the name, in its own context)
+        var other = "other:" + first.Evaluate("lazy(globalThis, ['X'], function (name) { 'use strict'; return this === undefined ? 'made ' + name : 'receiver'; }); X");
+        return result + " " + other;
+    }
+
+    // (made in a process with no blob yet: the blob is one a process)
+    public static string CheckSnapshot(string library)
+    {
+        var (_, export) = Load(library);
+        var makeExport = export("Ssrs2_MakeSnapshot", 20);
+        var contextExport = export("Ssrs2_SnapshotContext", 4);
+        if (makeExport == 0 || contextExport == 0) return "export missing";
+        var make = (delegate* unmanaged[Stdcall]<char*, int, char*, int, byte*, int>)makeExport;
+        var context = (delegate* unmanaged[Stdcall]<int, int>)contextExport;
+        using (new V8Runtime("before")) { }
+        const string name = "lazy.js";
+        const string code = """
+            globalThis.count = 0;
+            globalThis.madeLazy = ssrs2LazyGlobals(globalThis, ['P'], name => { count++; return 'made ' + name; });
+            """;
+        int size;
+        fixed (char* n = name) fixed (char* c = code) size = make(n, name.Length, c, code.Length, null);
+        if (size <= 0) return "no blob";
+        using var runtime = new V8Runtime("after");
+        context(1);
+        using var engine = runtime.CreateScriptEngine();
+        context(0);
+        return "blob:" + engine.Evaluate("madeLazy === 1") .ToString()!.ToLowerInvariant() + " " + engine.Evaluate("count") + " "
+            + engine.Evaluate("P + ':' + Object.getOwnPropertyDescriptor(globalThis, 'P').value + ':' + count") + " " + engine.Evaluate("typeof ssrs2LazyGlobals");
+    }
+}
+
+// patches/clearscript/0066: Ssrs2_ClearKeptObjects(), from inside a host call, lets go of the objects a script's WeakRefs
+// keep until the end of its task (ECMAScript's ClearKeptObjects, which V8 does at a microtask checkpoint): a WeakRef's
+// target, made and dereferenced in the script, survives a collection made from a host call of the same script, and is
+// collected by one made after the export (1); outside an isolate the export answers 0.
+static unsafe class KeptObjectsCleared
+{
+    public const string Expected = "object object undefined 1 0";
+
+    public static string Check(string library)
+    {
+        var handle = NativeLibrary.Load(library);
+        if (!NativeLibrary.TryGetExport(handle, "Ssrs2_ClearKeptObjects", out var export) && !NativeLibrary.TryGetExport(handle, "_Ssrs2_ClearKeptObjects@0", out export)) return "export missing";
+        var clear = (delegate* unmanaged[Stdcall]<int>)export;
+        int outside = clear();
+        using var engine = new V8ScriptEngine();
+        int cleared = -1;
+        engine.AddHostObject("collect", new Action(() => engine.CollectGarbage(true)));
+        engine.AddHostObject("clear", new Action(() => cleared = clear()));
+        var answer = (string)engine.Evaluate(
+            "(() => { let target = { big: new Array(1000).fill(1) }; const ref = new WeakRef(target); target = null;"
+            + " const first = typeof ref.deref(); collect(); const kept = typeof ref.deref(); clear(); collect();"
+            + " return first + ' ' + kept + ' ' + typeof ref.deref(); })()");
+        return $"{answer} {cleared} {outside}";
+    }
+}
+
+// patches/clearscript/0067: Ssrs2_SetImportLoadLater(context, on): with the host's import scheduler (0036), an import()
+// call loads nothing; the scheduler is given U+0001, the referrer's resource name, U+0001 and the specifier, and the
+// runner it takes loads the module through the loader when called, then links and evaluates it. Checked with toy
+// modules: an import taken (nothing loaded when the importing script ends; loaded, evaluated and resolved once its runner
+// is called from a host call), one the scheduler answers 2 for (loaded at the call, as without the setting), one whose
+// loader fails (taken; its runner rejects the import with the loader's error); a number that names no context (0); the
+// setting off again (loaded at the call, the scheduler given the resource name alone).
+static unsafe class ImportsLoadedLater
+{
+    public const string Expected = "true|now.js 2 ^main.js^later.js~import(),^main.js^now.js~import(),now.js,^main.js^missing.js~import()|before after now.js now resolved"
+        + "|now.js,later.js,missing.js before after now.js now resolved later.js resolved rejected|true now.js,later.js,missing.js,plain.js taken 5";
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct Value { public int Kind; public int Length; public double Number; public nint Data; }
+    const int Number = 2, Handle = 8;
+
+    static readonly List<string> s_loaded = new(), s_names = new();
+    static readonly List<int> s_taken = new();
+    static delegate* unmanaged[Stdcall]<int, int, Value*, int, Value*, int> s_call;
+
+    sealed class Loader : DocumentLoader
+    {
+        public override Document LoadDocument(DocumentSettings settings, DocumentInfo? sourceInfo, string specifier, DocumentCategory category, DocumentContextCallback contextCallback)
+        {
+            if (specifier.EndsWith("\0import()", StringComparison.Ordinal)) specifier = specifier[..^"\0import()".Length];
+            var name = specifier.TrimStart('.', '/');
+            s_loaded.Add(name);
+            if (name.StartsWith("missing", StringComparison.Ordinal)) throw new FileNotFoundException("no such module: " + name);
+            return new StringDocument(new DocumentInfo(new Uri("file:///" + name)) { Category = SSRS2.ClearScript.JavaScript.ModuleCategory.Standard },
+                $"globalThis.order.push('{name}');");
+        }
+
+        public override Task<Document> LoadDocumentAsync(DocumentSettings settings, DocumentInfo? sourceInfo, string specifier, DocumentCategory category, DocumentContextCallback contextCallback) =>
+            Task.FromResult(LoadDocument(settings, sourceInfo, specifier, category, contextCallback));
+    }
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    static int Scheduler(int context, int continuation, char* name, int nameLength)
+    {
+        var text = name == null ? "" : new string(name, 0, nameLength);
+        // (each part's last segment, a U+0001 written ^ and ClearScript's import() mark ~: a resource name's form differs
+        // from one platform to another)
+        s_names.Add(string.Join("^", text.Replace("\0", "~").Split('\u0001').Select(part => part[(part.LastIndexOf('/') + 1)..])));
+        if (text.Contains("now.js", StringComparison.Ordinal)) return 2;
+        Value answer, given = new Value { Kind = Handle, Number = continuation };
+        if (s_call(3, 0, &given, 1, &answer) != 1 || answer.Kind != Number) return 0;
+        s_taken.Add((int)answer.Number);
+        return 1;
+    }
+
+    public static string Check(string library)
+    {
+        var handle = NativeLibrary.Load(library);
+        bool Export(string name, int bytes, out nint export) =>
+            NativeLibrary.TryGetExport(handle, name, out export) || NativeLibrary.TryGetExport(handle, "_" + name + "@" + bytes, out export);
+        if (!Export("Ssrs2_ContextNumber", 0, out var numberExport) || !Export("Ssrs2_InstallHandles", 8, out var handlesExport)
+            || !Export("Ssrs2_Call", 20, out var callExport) || !Export("Ssrs2_SetImportHostScheduler", 8, out var setExport)
+            || !Export("Ssrs2_SetImportLoadLater", 8, out var laterExport)) return "export missing";
+        var number = (delegate* unmanaged[Stdcall]<int>)numberExport;
+        var handles = (delegate* unmanaged[Stdcall]<byte*, byte*, int>)handlesExport;
+        s_call = (delegate* unmanaged[Stdcall]<int, int, Value*, int, Value*, int>)callExport;
+        var set = (delegate* unmanaged[Stdcall]<int, delegate* unmanaged[Cdecl]<int, int, char*, int, int>, int>)setExport;
+        var later = (delegate* unmanaged[Stdcall]<int, int, int>)laterExport;
+
+        using var runtime = new V8Runtime();
+        using var engine = runtime.CreateScriptEngine(V8ScriptEngineFlags.EnableDynamicModuleImports);
+        engine.DocumentSettings.Loader = new Loader();
+        engine.DocumentSettings.AccessFlags = DocumentAccessFlags.EnableAllLoading;
+        int own = 0;
+        engine.AddHostObject("install", new Func<bool>(() =>
+        {
+            fixed (byte* holder = "__toy\0"u8, table = "handles\0"u8)
+            {
+                if (handles(holder, table) != 1) return false;
+            }
+            own = number();
+            return own > 0 && set(0, &Scheduler) == own && later(0, 1) == own && later(int.MaxValue, 1) == 0;
+        }));
+        engine.AddHostObject("runAll", new Action(() =>
+        {
+            Value answer;
+            foreach (var taken in s_taken) s_call(taken, 0, null, 0, &answer);
+        }));
+        engine.AddHostObject("off", new Func<bool>(() => later(0, 0) == own));
+
+        var results = new List<string>();
+        results.Add(((bool)engine.Evaluate("globalThis.next = 20; const made = install(); __toy.handles[3] = run => { __toy.handles[next] = run; return next++; }; made")).ToString().ToLowerInvariant());
+        engine.Execute(new DocumentInfo(new Uri("file:///main.js")) { Category = SSRS2.ClearScript.JavaScript.ModuleCategory.Standard },
+            "globalThis.order = ['before']; import('./later.js').then(() => order.push('resolved')); import('./now.js').then(() => order.push('now resolved'));"
+            + " import('./missing.js').catch(e => { globalThis.caught = String(e.message).includes('missing') ? 'rejected' : 'other: ' + e.message; }); order.push('after');");
+        engine.Execute("0");
+        results.Add($"{string.Join(",", s_loaded)} {s_taken.Count} {string.Join(",", s_names)}");
+        results.Add((string)engine.Evaluate("order.join(' ')"));
+        engine.Execute("runAll()");
+        engine.Execute("0");
+        results.Add($"{string.Join(",", s_loaded)} {engine.Evaluate("order.join(' ')")} {engine.Evaluate("String(globalThis.caught)")}");
+        var wasOff = (bool)engine.Evaluate("off()");
+        engine.Execute(new DocumentInfo(new Uri("file:///main2.js")) { Category = SSRS2.ClearScript.JavaScript.ModuleCategory.Standard },
+            "globalThis.order = []; import('./plain.js');");
+        engine.Execute("0");
+        results.Add($"{wasOff.ToString().ToLowerInvariant()} {string.Join(",", s_loaded)} {engine.Evaluate("order.join(' ') || 'taken'")} {s_names.Count}");
+        return string.Join("|", results);
+    }
+}
+
+// (patches/clearscript/0065's blob check in a child process of this program: a process makes one snapshot blob, and
+// this one's is 0027's check's)
+static class LazyGlobalsBlob
+{
+    const string ChildVariable = "SSRS2_SMOKE_LAZY_BLOB_CHILD";
+
+    public static bool IsChild => Environment.GetEnvironmentVariable(ChildVariable) == "1";
+
+    public static string Check()
+    {
+        var empty = Directory.CreateTempSubdirectory("lazy-blob-");
+        try
+        {
+            var start = new ProcessStartInfo(Environment.ProcessPath!) { RedirectStandardOutput = true, RedirectStandardError = true };
+            start.ArgumentList.Add(typeof(LazyGlobalsBlob).Assembly.Location);
+            start.ArgumentList.Add(empty.FullName);
+            start.Environment[ChildVariable] = "1";
+            using var child = Process.Start(start)!;
+            var output = child.StandardOutput.ReadToEndAsync();
+            var errors = child.StandardError.ReadToEndAsync();
+            if (!child.WaitForExit(120_000)) { child.Kill(); return "child timed out"; }
+            var line = output.Result.Split('\n').FirstOrDefault(l => l.StartsWith("lazy blob: ", StringComparison.Ordinal));
+            return line is null ? "child said nothing: " + errors.Result : line["lazy blob: ".Length..].Trim();
+        }
+        finally { empty.Delete(true); }
     }
 }

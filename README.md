@@ -404,6 +404,20 @@ a direct call into script that threw threw (V8's message: script, line, column, 
 the scripts the thread compiles from a host document, until set again: a text that is part of a larger one (an HTML
 document's inline script) compiled at its place there, its lines and columns the larger text's in stacks, messages, the
 inspector and coverage, with no padding before it. `test/Smoke` checks each.
+`0065-lazy-globals.patch`: `Ssrs2_InstallLazyGlobals(holder, name)`, from inside a host call, makes
+`globalThis[holder][name]` a function `lazyGlobals(target, names, installer)` that makes each name a lazy data property of
+the target (V8's `SetLazyDataProperty`: writable, configurable, not enumerable), its value the installer's answer for the
+name at its first read, the installer never called again for it; an installer that defines or deletes the name itself
+answers with what it defined, and one that throws throws at each read, the name left lazy. While a snapshot's script runs
+(0027) the global's `ssrs2LazyGlobals` is the same function, and the lazy properties it makes are the blob's, answered in a
+context read from it. `0066-clear-kept-objects.patch`: `Ssrs2_ClearKeptObjects()`, from inside a host call, lets go of the
+objects a script's WeakRefs keep until the end of its task (ECMAScript's ClearKeptObjects, which V8 does at a microtask
+checkpoint), so that a collection the host makes in the middle of a task may take their targets. `0067-import-load-later.patch`:
+`Ssrs2_SetImportLoadLater(context, on)`: with the host's import scheduler (0036), an `import()` call loads nothing; the
+scheduler is given U+0001, the referrer's resource name, U+0001 and the specifier as the loader will be asked for it, and the
+runner it takes loads the module through the loader when it is called, then links and evaluates it (a module that cannot be
+had rejects the import with the loader's error); a scheduler answering 2 has the module loaded at the call, as without the
+setting. `test/Smoke` checks each, 0065's blob in a child process of its own.
 
 V8 is built with ClearScript's settings and `v8_disallow_js_in_api_interrupts_is_checked=false` (ClearScript runs V8's
 nestable tasks and its own calls from its interrupt callback). Apart from local time, the changes keep the language's answers: `test/Smoke`

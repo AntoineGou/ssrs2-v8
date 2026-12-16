@@ -1,0 +1,250 @@
+diff --git a/ClearScriptV8/V8ContextImpl.h b/ClearScriptV8/V8ContextImpl.h
+--- a/ClearScriptV8/V8ContextImpl.h
++++ b/ClearScriptV8/V8ContextImpl.h
+@@ -148,6 +148,9 @@
+     v8::MaybeLocal<v8::Promise> ImportModule(v8::Local<v8::Data> hHostDefinedOptions, v8::Local<v8::Value> hResourceName, v8::Local<v8::String> hSpecifier, v8::Local<v8::FixedArray> hImportAssertions);
+     v8::MaybeLocal<v8::Module> ResolveModule(v8::Local<v8::String> hSpecifier, v8::Local<v8::Module> hReferrer);
+ 
++    // SSRS2 (0067): a dynamic import's module loaded by its runner, a task after the call (Ssrs2_SetImportLoadLater)
++    static v8::MaybeLocal<v8::Module> Ssrs2LoadLater(v8::Local<v8::Context> hContext, v8::Local<v8::String> hSpecifier, const V8DocumentInfo* pSourceDocumentInfo);
++
+ private:
+ 
+     class Scope final
+diff --git a/ClearScriptV8/V8ContextImpl.cpp b/ClearScriptV8/V8ContextImpl.cpp
+--- a/ClearScriptV8/V8ContextImpl.cpp
++++ b/ClearScriptV8/V8ContextImpl.cpp
+@@ -2212,6 +2212,8 @@
+ 
+ // SSRS2 (0036): the host's import scheduler, V8SplitProxyNative.cpp: false where the host did not take the function.
+ bool Ssrs2ImportHostSchedule(v8::Isolate* isolate, v8::Local<v8::Context> context, v8::Local<v8::Function> runner, v8::Local<v8::Value> name);
++// (0067) its answer as it is: 2 for an import loaded later the host wants loaded at the call
++int32_t Ssrs2ImportHostScheduleAnswer(v8::Isolate* isolate, v8::Local<v8::Context> context, v8::Local<v8::Function> runner, v8::Local<v8::Value> name);
+ 
+ // SSRS2: a dynamic import's module, had at the call, linked and evaluated later (V8ContextImpl::ImportModule).
+ struct Ssrs2DeferredImport
+@@ -2221,7 +2223,26 @@
+     v8::Global<v8::Promise::Resolver> Resolver;
+     v8::Global<v8::Function> Runner;
+     bool Done = false;
++    // SSRS2 (0067): an import whose module its runner loads (the context's Ssrs2_SetImportLoadLater): the specifier and
++    // the referrer's document as they were at the call; Module is empty until then
++    v8::Global<v8::String> Specifier;
++    std::unique_ptr<V8DocumentInfo> Referrer;
++    bool LoadLater = false;
+ 
++    // (0067's key: true where the host loads a dynamic import's module in its runner)
++    static v8::Local<v8::Private> LoadLaterKey(v8::Isolate* pIsolate)
++    {
++        return v8::Private::ForApi(pIsolate, v8::String::NewFromUtf8Literal(pIsolate, "ssrs2.importLoadLater"));
++    }
++
++    // Whether the context loads its dynamic imports' modules in their runners: its host scheduler (0036) and the flag.
++    static bool LoadsLater(v8::Isolate* pIsolate, v8::Local<v8::Context> hContext)
++    {
++        v8::Local<v8::Value> hFlag, hScheduler;
++        return hContext->Global()->GetPrivate(hContext, LoadLaterKey(pIsolate)).ToLocal(&hFlag) && hFlag->IsTrue()
++            && hContext->Global()->GetPrivate(hContext, SchedulerKey(pIsolate)).ToLocal(&hScheduler) && hScheduler->IsTrue();
++    }
++
+     // The context's import scheduler, a function of the host's (Ssrs2_InstallImportScheduler), kept on its global.
+     static v8::Local<v8::Private> SchedulerKey(v8::Isolate* pIsolate)
+     {
+@@ -2231,7 +2252,7 @@
+     // The evaluation handed to the context's scheduler as a function it calls once: false where there is none. The
+     // scheduler is a script function (0008), or the host's C function (0036: the context's entry is then true, and
+     // Ssrs2ImportHostSchedule, V8SplitProxyNative.cpp, hands the function over under a handle).
+-    static bool Schedule(v8::Isolate* pIsolate, v8::Local<v8::Context> hContext, Ssrs2DeferredImport* pDeferred, v8::Local<v8::Value> hName)
++    static bool Schedule(v8::Isolate* pIsolate, v8::Local<v8::Context> hContext, Ssrs2DeferredImport* pDeferred, v8::Local<v8::Value> hName, bool* pLoadNow = nullptr)
+     {
+         v8::Local<v8::Value> hScheduler;
+         if (!hContext->Global()->GetPrivate(hContext, SchedulerKey(pIsolate)).ToLocal(&hScheduler) || !(hScheduler->IsFunction() || hScheduler->IsTrue()))
+@@ -2259,7 +2280,16 @@
+         }, v8::WeakCallbackType::kParameter);
+         v8::TryCatch tryCatch(pIsolate);
+         v8::Local<v8::Value> args[] = { hRunner, hName };
+-        if (hScheduler->IsTrue() ? !Ssrs2ImportHostSchedule(pIsolate, hContext, hRunner, hName)
++        // (0067: an import loaded later the host wants loaded at the call, a blob URL or a module it has: the runner
++        // dropped unrun, the caller loading it now)
++        int32_t answer = hScheduler->IsTrue() ? Ssrs2ImportHostScheduleAnswer(pIsolate, hContext, hRunner, hName) : 1;
++        if (answer == 2 && pLoadNow != nullptr)
++        {
++            *pLoadNow = true;
++            pDeferred->Done = true;
++            return false;
++        }
++        if (hScheduler->IsTrue() ? answer != 1
+             : hScheduler.As<v8::Function>()->Call(hContext, v8::Undefined(pIsolate), 2, args).IsEmpty())
+         {
+             // (a scheduler that threw, or a host that did not take the function: called in a microtask, as without a
+@@ -2290,11 +2320,25 @@
+     {
+         v8::HandleScope handleScope(pIsolate);
+         auto hContext = Context.Get(pIsolate);
+-        auto hModule = Module.Get(pIsolate);
+         auto hResolver = Resolver.Get(pIsolate);
+-        if (hContext.IsEmpty() || hModule.IsEmpty() || hResolver.IsEmpty()) return;
++        if (hContext.IsEmpty() || hResolver.IsEmpty()) return;
+         v8::Context::Scope contextScope(hContext);
+         v8::TryCatch tryCatch(pIsolate);
++        // (0067: its module loaded now, by the host's loader: a fetch the host started at the call has come by then; a
++        // module that cannot be had rejects the import with the loader's error)
++        if (LoadLater && Module.IsEmpty())
++        {
++            v8::Local<v8::Module> hLoaded;
++            if (!V8ContextImpl::Ssrs2LoadLater(hContext, Specifier.Get(pIsolate), Referrer.get()).ToLocal(&hLoaded))
++            {
++                if (tryCatch.HasCaught()) (void)hResolver->Reject(hContext, tryCatch.Exception());
++                else (void)hResolver->Reject(hContext, v8::Exception::TypeError(v8::String::NewFromUtf8Literal(pIsolate, "Failed to fetch dynamically imported module")));
++                return;
++            }
++            Module.Reset(pIsolate, hLoaded);
++        }
++        auto hModule = Module.Get(pIsolate);
++        if (hModule.IsEmpty()) return;
+         v8::Local<v8::Value> hEvaluation;
+         bool ok = true;
+         if (hModule->GetStatus() == v8::Module::kUninstantiated)
+@@ -2367,6 +2411,47 @@
+             V8IsolateImpl::TryCatch innerTryCatch(*m_spIsolateImpl);
+ 
+             FROM_MAYBE_TRY
++
++                // SSRS2 (0067): where the host loads a dynamic import's module in its runner (Ssrs2_SetImportLoadLater), the
++                // call resolves and loads nothing: the runner, handed to the host's scheduler with the referrer's resource
++                // name and the specifier (U+0001, the name, U+0001, the specifier), loads it a task later, once the host's
++                // fetch of it has come (HTML's import() fetches the module graph, then evaluates it: the script that asked
++                // and DOMContentLoaded do not wait for the fetch). Without a referrer document, or a host that does not take
++                // the runner, as before.
++                {
++                    auto pIsolate = v8::Isolate::GetCurrent();
++                    auto hCurrent = pIsolate->GetCurrentContext();
++                    const V8DocumentInfo* pReferrer = (pSourceDocumentInfo != nullptr) ? pSourceDocumentInfo : m_spIsolateImpl->GetDocumentInfo();
++                    if ((pReferrer != nullptr) && Ssrs2DeferredImport::LoadsLater(pIsolate, hCurrent))
++                    {
++                        auto pDeferred = new Ssrs2DeferredImport();
++                        pDeferred->Context.Reset(pIsolate, hCurrent);
++                        pDeferred->Resolver.Reset(pIsolate, hResolver);
++                        pDeferred->Specifier.Reset(pIsolate, hSpecifier);
++                        pDeferred->Referrer.reset(new V8DocumentInfo(*pReferrer));
++                        pDeferred->LoadLater = true;
++                        v8::Local<v8::Value> hName = v8::Undefined(pIsolate);
++                        v8::Local<v8::String> hReferrerName;
++                        if (CreateString(pReferrer->GetResourceName()).ToLocal(&hReferrerName))
++                        {
++                            auto hMark = v8::String::NewFromUtf8Literal(pIsolate, "\x01");
++                            hName = v8::String::Concat(pIsolate, v8::String::Concat(pIsolate, v8::String::Concat(pIsolate, hMark, hReferrerName), hMark), hSpecifier);
++                        }
++                        bool loadNow = false;
++                        if (!Ssrs2DeferredImport::Schedule(pIsolate, hCurrent, pDeferred, hName, &loadNow))
++                        {
++                            if (!loadNow)
++                            {
++                                pIsolate->EnqueueMicrotask([] (void* pvData)
++                                {
++                                    std::unique_ptr<Ssrs2DeferredImport> upDeferred(static_cast<Ssrs2DeferredImport*>(pvData));
++                                    upDeferred->Run(v8::Isolate::GetCurrent());
++                                }, pDeferred);
++                            }
++                        }
++                        if (!loadNow) return hResolver->GetPromise();
++                    }
++                }
+ 
+                 auto hModule = FROM_MAYBE(ResolveModule(hSpecifier, pSourceDocumentInfo));
+ 
+@@ -2442,6 +2527,17 @@
+     }
+ 
+     return ResolveModule(hSpecifier, pSourceDocumentInfo);
++}
++
++//-----------------------------------------------------------------------------
++
++v8::MaybeLocal<v8::Module> V8ContextImpl::Ssrs2LoadLater(v8::Local<v8::Context> hContext, v8::Local<v8::String> hSpecifier, const V8DocumentInfo* pSourceDocumentInfo)
++{
++    // (the context's own implementation, as PopulateSyntheticModule finds it: gone with its document, nothing loaded)
++    if (hContext->GetNumberOfEmbedderDataFields() <= 1) return v8::MaybeLocal<v8::Module>();
++    auto pContextImpl = static_cast<V8ContextImpl*>(hContext->GetAlignedPointerFromEmbedderData(1, 1));
++    if (pContextImpl == nullptr) return v8::MaybeLocal<v8::Module>();
++    return pContextImpl->ResolveModule(hSpecifier, pSourceDocumentInfo);
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/ClearScriptV8/V8SplitProxyNative.cpp b/ClearScriptV8/V8SplitProxyNative.cpp
+--- a/ClearScriptV8/V8SplitProxyNative.cpp
++++ b/ClearScriptV8/V8SplitProxyNative.cpp
+@@ -5272,12 +5272,20 @@
+ }
+ 
+ // (V8ContextImpl.cpp, Ssrs2DeferredImport::Schedule: the function that runs the evaluation handed to the host)
++// (0067: the host's answer as it is: 1 taken, 0 declined, 2 an import loaded later the host wants loaded now)
++int32_t Ssrs2ImportHostScheduleAnswer(v8::Isolate* isolate, v8::Local<v8::Context> context, v8::Local<v8::Function> runner, v8::Local<v8::Value> name);
++
+ bool Ssrs2ImportHostSchedule(v8::Isolate* isolate, v8::Local<v8::Context> context, v8::Local<v8::Function> runner, v8::Local<v8::Value> name)
++{
++    return Ssrs2ImportHostScheduleAnswer(isolate, context, runner, name) == 1;
++}
++
++int32_t Ssrs2ImportHostScheduleAnswer(v8::Isolate* isolate, v8::Local<v8::Context> context, v8::Local<v8::Function> runner, v8::Local<v8::Value> name)
+ {
+     auto scheduler = Ssrs2ImportHost::g_scheduler.load();
+     if (scheduler == nullptr || !Ssrs2HandlePut(context, 1, runner))
+     {
+-        return false;
++        return 0;
+     }
+     // (a copy of the name for this call alone: the scheduler may be entered again before it returns)
+     std::unique_ptr<uint16_t[]> chars;
+@@ -5290,7 +5298,44 @@
+         text->WriteV2(isolate, 0, static_cast<uint32_t>(length), chars.get());
+         chars[length] = 0;
+     }
+-    return scheduler(Ssrs2Contexts::NumberOf(isolate, context), 1, chars.get(), length) != 0;
++    return scheduler(Ssrs2Contexts::NumberOf(isolate, context), 1, chars.get(), length);
++}
++
++// A context's dynamic imports loaded later (0067): with the host's scheduler (0036), an import() call loads nothing; the
++// runner the scheduler is given loads the module through the host's loader when called, then links and evaluates it.
++//
++//   int32_t Ssrs2_SetImportLoadLater(int32_t context, int32_t on);
++//
++// The scheduler is then given, as the name, U+0001, the referrer's resource name, U+0001 and the specifier as the loader
++// will be asked for it, so that the host may start the module's fetch at once and call the runner once it has come. A
++// module that cannot be had then rejects the import with the loader's error. The scheduler may answer 2 for such an
++// import: it keeps nothing, and the module is loaded at the call as without this (an address the host cannot fetch
++// ahead, a module it has already). Answers the context's number (0 for the current one), 0 where there is no such
++// context. Off by default.
++NATIVE_ENTRY_POINT(int32_t) Ssrs2_SetImportLoadLater(int32_t context, int32_t on) noexcept
++{
++    auto isolate = v8::Isolate::TryGetCurrent();
++    if (isolate == nullptr)
++    {
++        return 0;
++    }
++    v8::HandleScope scope(isolate);
++    auto target = Ssrs2Contexts::Find(isolate, context);
++    if (target.IsEmpty())
++    {
++        return 0;
++    }
++    auto key = v8::Private::ForApi(isolate, v8::String::NewFromUtf8Literal(isolate, "ssrs2.importLoadLater"));
++    auto global = target->Global();
++    if (on == 0)
++    {
++        (void)global->DeletePrivate(target, key);
++    }
++    else if (!global->SetPrivate(target, key, v8::True(isolate)).FromMaybe(false))
++    {
++        return 0;
++    }
++    return Ssrs2Contexts::NumberOf(isolate, target);
+ }
+ 
+ NATIVE_ENTRY_POINT(int32_t) Ssrs2_SetImportHostScheduler(int32_t context, void* scheduler) noexcept
+@@ -7754,4 +7799,5 @@
+ #pragma comment(linker, "/EXPORT:Ssrs2_AddGlobalGetter=_Ssrs2_AddGlobalGetter@8")
+ #pragma comment(linker, "/EXPORT:Ssrs2_InstallLazyGlobals=_Ssrs2_InstallLazyGlobals@8")
+ #pragma comment(linker, "/EXPORT:Ssrs2_ClearKeptObjects=_Ssrs2_ClearKeptObjects@0")
++#pragma comment(linker, "/EXPORT:Ssrs2_SetImportLoadLater=_Ssrs2_SetImportLoadLater@8")
+ #endif

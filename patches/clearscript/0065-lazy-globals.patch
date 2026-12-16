@@ -1,0 +1,186 @@
+diff --git a/ClearScriptV8/V8ContextImpl.cpp b/ClearScriptV8/V8ContextImpl.cpp
+--- a/ClearScriptV8/V8ContextImpl.cpp
++++ b/ClearScriptV8/V8ContextImpl.cpp
+@@ -465,6 +465,9 @@ v8::Local<v8::ObjectTemplate> V8ContextImpl::Ssrs2CreateGlobalTemplate(v8::Isola
+ 
+ // (0024's prototype setup function, V8SplitProxyNative.cpp)
+ void Ssrs2PrototypeSetup(const v8::FunctionCallbackInfo<v8::Value>& info);
++// (0065's lazy globals, V8SplitProxyNative.cpp)
++void Ssrs2LazyGlobals(const v8::FunctionCallbackInfo<v8::Value>& info);
++void Ssrs2LazyGlobalGetter(v8::Local<v8::Name> name, const v8::PropertyCallbackInfo<v8::Value>& info);
+ 
+ const intptr_t* V8ContextImpl::Ssrs2GetExternalReferences()
+ {
+@@ -492,6 +495,10 @@ const intptr_t* V8ContextImpl::Ssrs2GetExternalReferences()
+         reinterpret_cast<intptr_t>(static_cast<Enumerator>(GetGlobalPropertyIndices)),
+         // (the prototype setup function the snapshot's script is given: a script that kept it is read back whole)
+         reinterpret_cast<intptr_t>(Ssrs2PrototypeSetup),
++        // SSRS2 (0065): the lazy globals' function the snapshot's script is given, and the getter of the lazy properties
++        // it made, which a blob holds
++        reinterpret_cast<intptr_t>(Ssrs2LazyGlobals),
++        reinterpret_cast<intptr_t>(static_cast<void (*)(v8::Local<v8::Name>, const v8::PropertyCallbackInfo<v8::Value>&)>(Ssrs2LazyGlobalGetter)),
+         0
+     };
+     return s_References;
+diff --git a/ClearScriptV8/V8IsolateImpl.cpp b/ClearScriptV8/V8IsolateImpl.cpp
+--- a/ClearScriptV8/V8IsolateImpl.cpp
++++ b/ClearScriptV8/V8IsolateImpl.cpp
+@@ -612,6 +612,8 @@ static std::string s_Ssrs2SnapshotReferrer;
+ 
+ // (0024's prototype setup function, V8SplitProxyNative.cpp)
+ void Ssrs2PrototypeSetup(const v8::FunctionCallbackInfo<v8::Value>& info);
++// (0065's lazy globals function, V8SplitProxyNative.cpp)
++void Ssrs2LazyGlobals(const v8::FunctionCallbackInfo<v8::Value>& info);
+ 
+ // (one blob a process: made, or taken, under this lock)
+ static std::mutex s_Ssrs2SnapshotMutex;
+@@ -669,6 +671,14 @@ size_t V8IsolateImpl::Ssrs2MakeSnapshot(const uint16_t* pName, int nameLength, c
+                     auto hasSetup = v8::Function::New(hContext, Ssrs2PrototypeSetup, v8::Local<v8::Value>(), 2, v8::ConstructorBehavior::kThrow).ToLocal(&hSetup) &&
+                         hContext->Global()->Set(hContext, hSetupName, hSetup).FromMaybe(false);
+ 
++                    // SSRS2 (0065): the lazy globals function likewise, the global's ssrs2LazyGlobals while the script
++                    // runs: the interface objects it leaves lazy are the blob's lazy properties. Taken off before the
++                    // blob is written.
++                    auto hLazyName = v8::String::NewFromUtf8Literal(pIsolate, "ssrs2LazyGlobals");
++                    v8::Local<v8::Function> hLazy;
++                    auto hasLazy = v8::Function::New(hContext, Ssrs2LazyGlobals, v8::Local<v8::Value>(), 3, v8::ConstructorBehavior::kThrow).ToLocal(&hLazy) &&
++                        hContext->Global()->Set(hContext, hLazyName, hLazy).FromMaybe(false);
++
+                     if (v8::String::NewFromTwoByte(pIsolate, pName, v8::NewStringType::kNormal, nameLength).ToLocal(&hName) &&
+                         v8::String::NewFromTwoByte(pIsolate, pCode, v8::NewStringType::kNormal, codeLength).ToLocal(&hCode))
+                     {
+@@ -690,6 +700,11 @@ size_t V8IsolateImpl::Ssrs2MakeSnapshot(const uint16_t* pName, int nameLength, c
+                         hContext->Global()->Delete(hContext, hSetupName).FromMaybe(false);
+                     }
+ 
++                    if (hasLazy)
++                    {
++                        hContext->Global()->Delete(hContext, hLazyName).FromMaybe(false);
++                    }
++
+                     // (a script that threw between its two calls: the mode is the thread's)
+                     v8::ssrs2::SetPrototypeSetupMode(false);
+ 
+diff --git a/ClearScriptV8/V8SplitProxyNative.cpp b/ClearScriptV8/V8SplitProxyNative.cpp
+--- a/ClearScriptV8/V8SplitProxyNative.cpp
++++ b/ClearScriptV8/V8SplitProxyNative.cpp
+@@ -4492,6 +4492,113 @@ NATIVE_ENTRY_POINT(int) Ssrs2_InstallPrototypeSetup(const char* holder, const ch
+     return object->Set(context, v8::String::NewFromUtf8(isolate, name).ToLocalChecked(), function).IsJust() ? 1 : 0;
+ }
+ 
++// Lazy globals (0065): lazyGlobals(target, names, installer) makes each name of the array a lazy data property of the
++// target (V8's Object::SetLazyDataProperty, as Chrome makes a window's interface objects): not enumerable, writable and
++// configurable, read, described and listed as a data property; its value is installer(name)'s answer, asked at the
++// property's first read (a descriptor read and a define included), after which V8 makes it a plain data property of
++// that value. A store before any read replaces it as for a data property, without asking the installer. A thrown
++// exception is the read's, and the property stays lazy. The installer is the target's (one a target, the last given:
++// kept under a private symbol of the target, the global object's for a global), called with no receiver in its own
++// context, whichever context reads the name. Answers how many names were made so, -1 for arguments that are not an
++// object, an array and a function. Not static: V8IsolateImpl::Ssrs2MakeSnapshot gives it to the snapshot's script,
++// and the getter and it are the snapshot's external references (a blob holds lazy properties). The getter's data is
++// nothing: V8 writes a property's accessor info in a snapshot's shared part, where a function would be a copy of its
++// context of its own.
++static v8::Local<v8::Private> Ssrs2LazyGlobalsKey(v8::Isolate* isolate)
++{
++    return v8::Private::ForApi(isolate, v8::String::NewFromUtf8Literal(isolate, "ssrs2 lazy globals"));
++}
++
++void Ssrs2LazyGlobalGetter(v8::Local<v8::Name> name, const v8::PropertyCallbackInfo<v8::Value>& info)
++{
++    auto isolate = info.GetIsolate();
++    auto holder = info.Holder();
++    v8::Local<v8::Context> context;
++    if (!holder->GetCreationContext(isolate).ToLocal(&context))
++    {
++        context = isolate->GetCurrentContext();
++    }
++    v8::Local<v8::Value> found;
++    if (!holder->GetPrivate(context, Ssrs2LazyGlobalsKey(isolate)).ToLocal(&found) || !found->IsFunction())
++    {
++        return;
++    }
++    auto installer = found.As<v8::Function>();
++    v8::Local<v8::Context> own;
++    if (!installer->GetCreationContext(isolate).ToLocal(&own))
++    {
++        own = context;
++    }
++    v8::Local<v8::Value> argv[] = { name };
++    v8::Local<v8::Value> result;
++    if (!installer->Call(own, v8::Undefined(isolate), 1, argv).ToLocal(&result))
++    {
++        return;
++    }
++    // (V8 makes the property a data property of the answer once the getter returns, and requires it to be this accessor
++    // still: an installer that defined or deleted the name itself leaves it lazy again first, with the attributes it
++    // defined, so the answer is its value)
++    if (!holder->HasRealNamedCallbackProperty(context, name).FromMaybe(true))
++    {
++        auto attributes = holder->GetRealNamedPropertyAttributes(context, name).FromMaybe(v8::DontEnum);
++        holder->SetLazyDataProperty(context, name, Ssrs2LazyGlobalGetter, v8::Local<v8::Value>(), attributes, v8::SideEffectType::kHasNoSideEffect).FromMaybe(false);
++    }
++    info.GetReturnValue().Set(result);
++}
++
++void Ssrs2LazyGlobals(const v8::FunctionCallbackInfo<v8::Value>& info)
++{
++    auto isolate = info.GetIsolate();
++    if (info.Length() < 3 || !info[0]->IsObject() || !info[1]->IsArray() || !info[2]->IsFunction())
++    {
++        info.GetReturnValue().Set(-1);
++        return;
++    }
++    auto context = isolate->GetCurrentContext();
++    auto target = info[0].As<v8::Object>();
++    auto names = info[1].As<v8::Array>();
++    if (!target->SetPrivate(context, Ssrs2LazyGlobalsKey(isolate), info[2]).FromMaybe(false))
++    {
++        info.GetReturnValue().Set(-1);
++        return;
++    }
++    int made = 0;
++    uint32_t length = names->Length();
++    for (uint32_t i = 0; i < length; i++)
++    {
++        v8::Local<v8::Value> value;
++        if (!names->Get(context, i).ToLocal(&value) || !value->IsName())
++        {
++            continue;
++        }
++        // (no side effect, as Chrome's interface objects: a debugger's side-effect-free evaluation may read them)
++        if (target->SetLazyDataProperty(context, value.As<v8::Name>(), Ssrs2LazyGlobalGetter, v8::Local<v8::Value>(), v8::DontEnum,
++            v8::SideEffectType::kHasNoSideEffect).FromMaybe(false))
++        {
++            made++;
++        }
++    }
++    info.GetReturnValue().Set(made);
++}
++
++NATIVE_ENTRY_POINT(int) Ssrs2_InstallLazyGlobals(const char* holder, const char* name) noexcept
++{
++    auto isolate = v8::Isolate::TryGetCurrent();
++    if (isolate == nullptr || !isolate->InContext() || holder == nullptr || name == nullptr)
++    {
++        return 0;
++    }
++    v8::HandleScope scope(isolate);
++    auto context = isolate->GetCurrentContext();
++    auto object = Ssrs2Holder(isolate, context, holder);
++    v8::Local<v8::Function> function;
++    if (object.IsEmpty() || !v8::Function::New(context, Ssrs2LazyGlobals, v8::Local<v8::Value>(), 3, v8::ConstructorBehavior::kThrow).ToLocal(&function))
++    {
++        return 0;
++    }
++    return object->Set(context, v8::String::NewFromUtf8(isolate, name).ToLocalChecked(), function).IsJust() ? 1 : 0;
++}
++
+ // Function script ids (0024): functionScriptId(f) answers the id of the script f's code was compiled from (V8's
+ // Function::ScriptId), -1 for a value that is no function or a function of no script (a bound function, a host's):
+ // Function.prototype.toString prints the host's own functions as built-ins ("function f() { [native code] }") by the
+@@ -7630,4 +7737,5 @@ NATIVE_ENTRY_POINT(int32_t) Ssrs2_AddGlobalGetter(int32_t context, int32_t objec
+ #pragma comment(linker, "/EXPORT:Ssrs2_QueryObjects=_Ssrs2_QueryObjects@12")
+ #pragma comment(linker, "/EXPORT:Ssrs2_AddGlobalMembers=_Ssrs2_AddGlobalMembers@8")
+ #pragma comment(linker, "/EXPORT:Ssrs2_AddGlobalGetter=_Ssrs2_AddGlobalGetter@8")
++#pragma comment(linker, "/EXPORT:Ssrs2_InstallLazyGlobals=_Ssrs2_InstallLazyGlobals@8")
+ #endif

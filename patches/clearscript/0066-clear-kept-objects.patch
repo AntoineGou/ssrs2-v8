@@ -1,0 +1,31 @@
+diff --git a/ClearScriptV8/V8SplitProxyNative.cpp b/ClearScriptV8/V8SplitProxyNative.cpp
+--- a/ClearScriptV8/V8SplitProxyNative.cpp
++++ b/ClearScriptV8/V8SplitProxyNative.cpp
+@@ -2537,6 +2537,21 @@
+         return 0;
+     }
+     isolate->PerformMicrotaskCheckpoint();
++    return 1;
++}
++
++// SSRS2 (0066): the current isolate's kept objects let go (ECMAScript's ClearKeptObjects, which V8 does at a microtask
++// checkpoint): the targets of the WeakRefs made or dereferenced since then may be collected by the next collection,
++// without running the microtask queue. For a host that, from inside a host call, collects its unreachable objects in the
++// middle of a script's task. 1 when done; 0 outside an isolate.
++NATIVE_ENTRY_POINT(int) Ssrs2_ClearKeptObjects() noexcept
++{
++    auto isolate = v8::Isolate::TryGetCurrent();
++    if (isolate == nullptr)
++    {
++        return 0;
++    }
++    isolate->ClearKeptObjects();
+     return 1;
+ }
+ 
+@@ -7738,4 +7753,5 @@
+ #pragma comment(linker, "/EXPORT:Ssrs2_AddGlobalMembers=_Ssrs2_AddGlobalMembers@8")
+ #pragma comment(linker, "/EXPORT:Ssrs2_AddGlobalGetter=_Ssrs2_AddGlobalGetter@8")
+ #pragma comment(linker, "/EXPORT:Ssrs2_InstallLazyGlobals=_Ssrs2_InstallLazyGlobals@8")
++#pragma comment(linker, "/EXPORT:Ssrs2_ClearKeptObjects=_Ssrs2_ClearKeptObjects@0")
+ #endif
