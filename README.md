@@ -436,9 +436,12 @@ trap handler. `Ssrs2_UseWasmTrapHandler()`, before the process's first isolate, 
 the fault into the trap, in place of a bounds check before each access. On Windows it is V8's own vectored handler; on
 macOS and Linux the library's handler for SIGSEGV and SIGBUS asks V8 first and passes every other fault to the handler
 that was there before (a managed runtime's, for its null references), or to the default action. `Ssrs2_WasmTrapHandlerInstalled()`
-answers 1 once it is; 32-bit targets, where V8 has no trap handler, keep the bounds checks. A memory then reserves its
+answers 1 once it is; 32-bit targets, where V8 has no trap handler, and Linux x64 keep the bounds checks (there the
+smoke check's child died of a SIGSEGV that neither handler took, with out-of-bounds loads beside managed null
+references: not installed until that is understood). A memory then reserves its
 whole guard region (8 GB of address space rather than 4). `test/Smoke` asks for it in a child process of its own and
-runs out-of-bounds loads on four threads beside managed null references and collections.
+runs out-of-bounds loads on four threads beside managed null references and collections (not under emulation, where
+QEMU's user mode stops on its own assertion).
 
 V8 is built with ClearScript's settings and `v8_disallow_js_in_api_interrupts_is_checked=false` (ClearScript runs V8's
 nestable tasks and its own calls from its interrupt callback). Apart from local time, the changes keep the language's answers: `test/Smoke`
