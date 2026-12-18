@@ -1,0 +1,155 @@
+diff --git a/src/api/api.cc b/src/api/api.cc
+--- a/src/api/api.cc
++++ b/src/api/api.cc
+@@ -11626,9 +11626,12 @@ bool ssrs2::SetDefaultLocale(Isolate* isolate, const char* locale) {
+     if (resolved.empty() || try_catch.HasCaught()) return false;
+   }
+   if (resolved == i_isolate->DefaultLocale()) return true;
+-  // (V8's own reset: the cached formatters let go, code that inlined a locale's fast paths thrown away)
+-  i_isolate->ResetDefaultLocale();
+-  i_isolate->set_default_locale(resolved);
++  // (SSRS2 v8 0014: no concurrent compilation goes on with the old locale's assumptions; then the value replaced in one
++  // step, the cached formatters let go and code that inlined a locale's fast paths thrown away. V8's ResetDefaultLocale
++  // emptied it first, and a LocalIsolate made in that window on a background thread wrote ICU's process default over
++  // the new value.)
++  i_isolate->AbortConcurrentOptimization(i::BlockingBehavior::kBlock);
++  i_isolate->Ssrs2SetDefaultLocale(resolved);
+   i_isolate->date_cache()->Ssrs2ClearFormatters();
+   return true;
+ #else
+diff --git a/src/execution/isolate.cc b/src/execution/isolate.cc
+--- a/src/execution/isolate.cc
++++ b/src/execution/isolate.cc
+@@ -8197,26 +8197,54 @@ bool StringEqualsLocales(Isolate* isolate, const std::string& str,
+ 
+ }  // namespace
+ 
++namespace {
++
++// ICU's process default locale as a language tag (SSRS2 v8 0014: what Isolate::DefaultLocale computed in place).
++std::string Ssrs2IcuDefaultLocale() {
++  icu::Locale default_locale;
++  // Translate ICU's fallback locale to a well-known locale.
++  if (strcmp(default_locale.getName(), "en_US_POSIX") == 0 ||
++      strcmp(default_locale.getName(), "c") == 0) {
++    return "en-US";
++  }
++  return default_locale.isBogus()
++             ? "und"
++             : Intl::ToLanguageTag(default_locale).FromJust();
++}
++
++}  // namespace
++
+ const std::string& Isolate::DefaultLocale() {
++  // SSRS2 (v8 0014): computed under the lock and only while still empty, so that a value set meanwhile is kept. The
++  // reference is read on the isolate's thread, the only one that replaces a value once there is one.
++  base::MutexGuard guard(&default_locale_mutex_);
+   if (default_locale_.empty()) {
+-    icu::Locale default_locale;
+-    // Translate ICU's fallback locale to a well-known locale.
+-    if (strcmp(default_locale.getName(), "en_US_POSIX") == 0 ||
+-        strcmp(default_locale.getName(), "c") == 0) {
+-      set_default_locale("en-US");
+-    } else {
+-      // Set the locale
+-      set_default_locale(default_locale.isBogus()
+-                             ? "und"
+-                             : Intl::ToLanguageTag(default_locale).FromJust());
+-    }
++    default_locale_ = Ssrs2IcuDefaultLocale();
+     DCHECK(!default_locale_.empty());
+   }
+   return default_locale_;
+ }
+ 
++std::string Isolate::Ssrs2DefaultLocaleCopy() {
++  base::MutexGuard guard(&default_locale_mutex_);
++  if (default_locale_.empty()) default_locale_ = Ssrs2IcuDefaultLocale();
++  return default_locale_;
++}
++
++void Isolate::Ssrs2SetDefaultLocale(const std::string& locale) {
++  {
++    base::MutexGuard guard(&default_locale_mutex_);
++    default_locale_ = locale;
++  }
++  clear_cached_icu_objects();
++  Deoptimizer::DeoptimizeAll(this);
++}
++
+ void Isolate::ResetDefaultLocale() {
+-  default_locale_.clear();
++  {
++    base::MutexGuard guard(&default_locale_mutex_);
++    default_locale_.clear();
++  }
+   clear_cached_icu_objects();
+   // We inline fast paths assuming certain locales. Since this path is rarely
+   // taken, we deoptimize everything to keep things simple.
+diff --git a/src/execution/isolate.h b/src/execution/isolate.h
+--- a/src/execution/isolate.h
++++ b/src/execution/isolate.h
+@@ -1702,6 +1702,16 @@ class V8_EXPORT_PRIVATE Isolate final : private HiddenFactory {
+ 
+   const std::string& DefaultLocale();
+ 
++  // SSRS2 (v8 0014): the default locale copied under its lock, for a thread that is not the isolate's (a LocalIsolate
++  // made on a background thread): the isolate's thread may be replacing it meanwhile.
++  std::string Ssrs2DefaultLocaleCopy();
++
++  // SSRS2 (v8 0014): the default locale replaced in one step, never empty in between, so that a background thread
++  // asking for it meanwhile reads the old value or the new one and never computes ICU's process default over it (as it
++  // did in ResetDefaultLocale's empty window); the cached ICU objects let go and code that inlined a locale's fast paths
++  // thrown away, as ResetDefaultLocale does. On the isolate's thread.
++  void Ssrs2SetDefaultLocale(const std::string& locale);
++
+   void ResetDefaultLocale();
+ 
+   void set_default_locale(const std::string& locale) {
+@@ -2752,6 +2762,8 @@ class V8_EXPORT_PRIVATE Isolate final : private HiddenFactory {
+ 
+ #ifdef V8_INTL_SUPPORT
+   std::string default_locale_;
++  // SSRS2 (v8 0014): guards default_locale_'s writes, and the reads of threads other than the isolate's
++  base::Mutex default_locale_mutex_;
+ 
+   // The cache stores the most recently accessed {locales,obj} pair for each
+   // cache type.
+diff --git a/src/execution/local-isolate.cc b/src/execution/local-isolate.cc
+--- a/src/execution/local-isolate.cc
++++ b/src/execution/local-isolate.cc
+@@ -26,7 +26,7 @@ LocalIsolate::LocalIsolate(Isolate* isolate, ThreadKind kind)
+                        : GetCurrentStackPosition() - v8_flags.stack_size * KB)
+ #ifdef V8_INTL_SUPPORT
+       ,
+-      default_locale_(isolate->DefaultLocale())
++      default_locale_(isolate->Ssrs2DefaultLocaleCopy())  // SSRS2 (v8 0014)
+ #endif
+ {
+   // LocalIsolate owning threads need to make sure to match the isolate's FPU
+diff --git a/src/objects/intl-objects.cc b/src/objects/intl-objects.cc
+--- a/src/objects/intl-objects.cc
++++ b/src/objects/intl-objects.cc
+@@ -2940,7 +2940,8 @@ std::string Intl::Ssrs2ResolveDefaultLocale(Isolate* isolate,
+   ParsedLocale parsed = ParseBCP47Locale(canonical);
+   std::string available = BestAvailableLocale(
+       JSNumberFormat::GetAvailableLocales(), parsed.no_extensions_locale);
+-  if (available.empty()) return "en-US";
++  // (SSRS2 v8 0014: refused rather than en-US, so that the embedder knows the locale was not set)
++  if (available.empty()) return std::string();
+   return available + parsed.extension;
+ }
+ 
+diff --git a/src/objects/intl-objects.h b/src/objects/intl-objects.h
+--- a/src/objects/intl-objects.h
++++ b/src/objects/intl-objects.h
+@@ -450,7 +450,7 @@ class Intl {
+                                             const std::string& name,
+                                             bool* known);
+   // SSRS2 (v8::ssrs2::SetDefaultLocale): the locale Intl resolves a tag to (its canonical form, the nearest locale ICU
+-  // has, its Unicode extensions), en-US where ICU has none; "" for a tag that is not one. May leave an exception.
++  // has, its Unicode extensions); "" for a tag that is not one or one ICU has no locale for. May leave an exception.
+   static std::string Ssrs2ResolveDefaultLocale(Isolate* isolate,
+                                                const std::string& tag);
+ 

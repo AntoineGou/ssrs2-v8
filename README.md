@@ -41,6 +41,10 @@ the script changes in every source, `patches/clearscript-managed` changes:
   answers an object, `{ value, done }`, which was left to its finalizer: its handle kept the engine's context in V8's
   heap after the engine's disposal until .NET's collector came. Disposed at once, a disposed engine's context goes with
   V8's collections alone. `test/Smoke` makes and disposes engines and counts the native contexts in a heap snapshot.
+- native AOT (`0005-aot.patch`): host and script objects no longer derive from `DynamicObject` (C#'s `dynamic` access to
+  them is gone; the members ClearScript's own binders use stay), and the members that reach types by reflection carry
+  trimming and AOT annotations, so that an application published with native AOT that uses these assemblies gets no
+  warning from them.
 
 The assemblies are not strong-named. The version they and the libraries state stays ClearScript's, 7.5.1.1: the
 managed side checks the library's against its own. The workflow's tests load each library through these assemblies.
@@ -80,7 +84,7 @@ compares the isolate's cache stamp, a 32-bit integer, with the date's as a small
 library read a date's fields of the zone before once the stamp was twice the date's, and a 64-bit one never read them
 cached. `SetDefaultLocale(isolate,
 tag)`: Intl's and the toLocale methods' default locale (en-US when empty; a tag ICU cannot read is refused, a locale it
-lacks taken as en-US). The toLocaleString methods of numbers and dates keep their formatters by locales and options
+lacks taken as en-US until 0014, refused since). The toLocaleString methods of numbers and dates keep their formatters by locales and options
 (256 at most, let go when the zone or the locale changes, each option read once and copied only for a formatter made):
 V8 keeps one only for a call without options and formats numbers with a copy of it, which ICU never compiles (10
 microseconds a call). `SeedRandom(context, seed)`: `Math.random` a context's own xorshift128 (four 32-bit words, each
@@ -119,7 +123,16 @@ Then `0013-embedder-frames-hidden.patch`: the embedder's own frames are hidden f
 `Error.captureStackTrace`, `prepareStackTrace`'s CallSites and detailed stack traces, as an API function's frame is: a
 function of a script read from the snapshot, and the builtin that calls an API object callable as a function (its frame
 showed as `at Class.<anonymous> (<anonymous>)`); `--builtins-in-stack-traces` shows them. `test/Smoke` checks 0011 and
-0012 through an inspector client on a blob's script and a script of the page, and 0013 on a host delegate's call. SSRS2's own changes (`0002`):
+0012 through an inspector client on a blob's script and a script of the page, and 0013 on a host delegate's call.
+Then `0014-default-locale-in-one-step.patch`: 0008's default locale is replaced in one step. V8's own reset empties the
+isolate's default locale before it is set again, and a background thread making a `LocalIsolate` in that window (a
+concurrent compile: Sparkplug's batches, Maglev, TurboFan) found it empty, computed ICU's process default and wrote it
+over the value being set: the isolate stayed in en-US though the set had answered true. The value is now written under
+a lock and never empty in between (concurrent optimization stopped first, the cached ICU objects let go and optimized
+code thrown away as before), a background thread copies it under the same lock, and a computation of ICU's default
+never replaces a value set meanwhile. A tag ICU has no locale for is refused (false) where it gave en-US silently.
+`test/Smoke` switches four runtimes between two locales while new functions get hot enough for the background
+compilers, reading the locale Intl resolves after each set. SSRS2's own changes (`0002`):
 
 - Local time is UTC once the embedder gives V8 its ICU data (a server prints in UTC), and a date's fields are worked out
   without a time zone.
@@ -295,7 +308,7 @@ UTC and en-US), each answering 1, or 0 for a name refused or no isolate entered,
 (by 0032's number, 0 the current context). `test/Smoke` reads the clock three ways and a null clock; sets New York's zone
 (local fields, the offset, `toString`'s zone, a local date made, Intl's zone, and `getUTCHours` from code TurboFan
 compiled while the zone was UTC), UTC again, and is refused an unknown zone; sets Germany's locale (numbers, Intl's
-resolved locale, a format with options twice), takes a locale ICU lacks as en-US and is refused a tag that is none; and
+resolved locale, a format with options twice), is refused a locale ICU lacks (0014) and a tag that is none; and
 draws `Math.random` alike to the .NET twin: an unseeded context as seed 0, a context seeded twice, and another context
 seeded by its number. Then `0049-platform-kept-at-exit.patch`: ClearScript's platform (V8's, with its page allocator) is made
 once and never destroyed, where it was a static object: a runtime disposed just before the process ends may have its
@@ -417,7 +430,15 @@ checkpoint), so that a collection the host makes in the middle of a task may tak
 scheduler is given U+0001, the referrer's resource name, U+0001 and the specifier as the loader will be asked for it, and the
 runner it takes loads the module through the loader when it is called, then links and evaluates it (a module that cannot be
 had rejects the import with the loader's error); a scheduler answering 2 has the module loaded at the call, as without the
-setting. `test/Smoke` checks each, 0065's blob in a child process of its own.
+setting. `test/Smoke` checks each, 0065's blob in a child process of its own. `0068-wasm-trap-handler.patch`: WebAssembly's
+trap handler. `Ssrs2_UseWasmTrapHandler()`, before the process's first isolate, has the library install it as V8 starts
+(1; 0 once V8 has started without it): a memory's out-of-bounds access faults in the memory's guard region and V8 turns
+the fault into the trap, in place of a bounds check before each access. On Windows it is V8's own vectored handler; on
+macOS and Linux the library's handler for SIGSEGV and SIGBUS asks V8 first and passes every other fault to the handler
+that was there before (a managed runtime's, for its null references), or to the default action. `Ssrs2_WasmTrapHandlerInstalled()`
+answers 1 once it is; 32-bit targets, where V8 has no trap handler, keep the bounds checks. A memory then reserves its
+whole guard region (8 GB of address space rather than 4). `test/Smoke` asks for it in a child process of its own and
+runs out-of-bounds loads on four threads beside managed null references and collections.
 
 V8 is built with ClearScript's settings and `v8_disallow_js_in_api_interrupts_is_checked=false` (ClearScript runs V8's
 nestable tasks and its own calls from its interrupt callback). Apart from local time, the changes keep the language's answers: `test/Smoke`

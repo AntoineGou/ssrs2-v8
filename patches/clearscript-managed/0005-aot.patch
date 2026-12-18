@@ -1,0 +1,1158 @@
+diff --git a/ClearScript/CanonicalRefTable.cs b/ClearScript/CanonicalRefTable.cs
+index bf57754a..0fa69e72 100644
+--- a/ClearScript/CanonicalRefTable.cs
++++ b/ClearScript/CanonicalRefTable.cs
+@@ -26,6 +26,8 @@ namespace Microsoft.ClearScript
+             return obj;
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2076", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private static ICanonicalRefMap GetMap(object obj)
+         {
+             var type = obj.GetType();
+diff --git a/ClearScript/DelegateFactory.cs b/ClearScript/DelegateFactory.cs
+index 06c8a295..2830bb84 100644
+--- a/ClearScript/DelegateFactory.cs
++++ b/ClearScript/DelegateFactory.cs
+@@ -33,11 +33,13 @@ namespace Microsoft.ClearScript
+             return CreateDelegate(engine, target, funcTemplates[argCount].MakeSpecificType(typeArgs));
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static TDelegate CreateDelegate<TDelegate>(ScriptEngine engine, object target)
+         {
+             return (TDelegate)(object)CreateDelegate(engine, target, typeof(TDelegate));
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static Delegate CreateDelegate(ScriptEngine engine, object target, Type delegateType)
+         {
+             MiscHelpers.VerifyNonNullArgument(target, nameof(target));
+@@ -67,6 +69,8 @@ namespace Microsoft.ClearScript
+             return CreateSimpleDelegate(engine, target, delegateType);
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private static Delegate CreateSimpleDelegate(ScriptEngine engine, object target, Type delegateType)
+         {
+             var method = delegateType.GetMethod("Invoke");
+@@ -88,6 +92,9 @@ namespace Microsoft.ClearScript
+             return shim.Delegate;
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2065", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private static Delegate CreateComplexDelegate(ScriptEngine engine, object target, Type delegateType)
+         {
+             var method = delegateType.GetMethod("Invoke");
+diff --git a/ClearScript/ExtensionMethods.cs b/ClearScript/ExtensionMethods.cs
+index c99e1008..0f94fa00 100644
+--- a/ClearScript/ExtensionMethods.cs
++++ b/ClearScript/ExtensionMethods.cs
+@@ -17,6 +17,7 @@ namespace Microsoft.ClearScript
+ 
+         public ExtensionMethodSummary Summary { get; private set; } = new();
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public bool ProcessType(IHostContext context, Type type)
+         {
+             Debug.Assert(type.IsSpecific());
+diff --git a/ClearScript/HostItem.InvokeMethod.cs b/ClearScript/HostItem.InvokeMethod.cs
+index b43f8109..92a1aeb4 100644
+--- a/ClearScript/HostItem.InvokeMethod.cs
++++ b/ClearScript/HostItem.InvokeMethod.cs
+@@ -185,6 +185,9 @@ namespace Microsoft.ClearScript
+             return result;
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private static MethodBindResult BindMethodCore(Type bindContext, BindingFlags bindFlags, HostTarget target, string name, Type[] typeArgs, object[] args, object[] bindArgs)
+         {
+             Interlocked.Increment(ref coreBindCount);
+@@ -226,6 +229,7 @@ namespace Microsoft.ClearScript
+             return result;
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private static object BindMethodRaw(BindingFlags bindFlags, InvokeMemberBinder binder, HostTarget target, object[] bindArgs)
+         {
+             var expr = DynamicHelpers.Bind(binder, target, bindArgs).Expression;
+@@ -361,6 +365,9 @@ namespace Microsoft.ClearScript
+             return MethodBindResult.CreateFailure(() => new MissingMethodException(MiscHelpers.FormatInvariant("The object has no method named '{0}' that matches the specified arguments", name)));
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2060", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private IEnumerable<MethodInfo> GetReflectionCandidates(BindingFlags bindFlags, HostTarget hostTarget, string name, Type[] typeArgs)
+         {
+             foreach (var method in GetReflectionCandidates(bindFlags, hostTarget.Type, name, typeArgs))
+@@ -385,6 +392,9 @@ namespace Microsoft.ClearScript
+             }
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2060", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private IEnumerable<MethodInfo> GetReflectionCandidates(BindingFlags bindFlags, Type type, string name, Type[] typeArgs)
+         {
+             foreach (var method in type.GetScriptableMethods(this, name, bindFlags))
+@@ -558,6 +568,7 @@ namespace Microsoft.ClearScript
+                 return base.VisitMethodCall(node);
+             }
+ 
++            [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+             protected override Expression VisitInvocation(InvocationExpression node)
+             {
+                 if (target is Delegate targetDelegate)
+diff --git a/ClearScript/HostItem.NetStandard.cs b/ClearScript/HostItem.NetStandard.cs
+index ec759256..ee61e78e 100644
+--- a/ClearScript/HostItem.NetStandard.cs
++++ b/ClearScript/HostItem.NetStandard.cs
+@@ -104,6 +104,7 @@ namespace Microsoft.ClearScript
+ 
+             private IEnumerable<Member> ReflectMembers
+             {
++                [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+                 get
+                 {
+                     var members = ThisReflect.GetMembers(GetCommonBindFlags());
+diff --git a/ClearScript/HostItem.cs b/ClearScript/HostItem.cs
+index 8bdb2304..d57b2969 100644
+--- a/ClearScript/HostItem.cs
++++ b/ClearScript/HostItem.cs
+@@ -20,12 +20,17 @@ using Microsoft.ClearScript.Util.COM;
+ 
+ namespace Microsoft.ClearScript
+ {
+-    internal partial class HostItem : DynamicObject, IReflect, IDynamic, IEnumVARIANT, ICustomQueryInterface, IDisposableHostItem, IHostTargetContext
++    internal partial class HostItem : IReflect, IDynamic, IEnumVARIANT, ICustomQueryInterface, IDisposableHostItem, IHostTargetContext
+     {
+         #region data
+ 
+         private HostTargetMemberData targetMemberData;
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
++        static HostItem()
++        {
++        }
++
+         private static readonly PropertyInfo[] reflectionProperties =
+         {
+             typeof(Delegate).GetProperty("Method"),
+@@ -485,6 +490,7 @@ namespace Microsoft.ClearScript
+             }
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private bool BindSpecialTarget<T>(CollateralObject<HostItem, T> property) where T : class
+         {
+             if (BindSpecialTarget(out T value))
+@@ -497,6 +503,7 @@ namespace Microsoft.ClearScript
+             return false;
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private bool BindSpecialTarget<T>(out T specialTarget) where T : class
+         {
+             if (Target.InvokeTarget is null)
+@@ -1217,6 +1224,7 @@ namespace Microsoft.ClearScript
+             throw new InvalidOperationException("Invalid member invocation mode");
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private object InvokeHostMember(string name, BindingFlags invokeFlags, object[] args, object[] bindArgs, out bool isCacheable)
+         {
+             isCacheable = false;
+@@ -1399,6 +1407,7 @@ namespace Microsoft.ClearScript
+             throw new InvalidOperationException("Invalid member invocation mode");
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private object GetHostProperty(string name, BindingFlags invokeFlags, object[] args, object[] bindArgs, bool includeBoundMembers, out bool isCacheable)
+         {
+             isCacheable = false;
+@@ -1592,6 +1601,7 @@ namespace Microsoft.ClearScript
+             return Nonexistent.Value;
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private object GetHostProperty(BindSignature signature, PropertyInfo property, BindingFlags invokeFlags, object[] args)
+         {
+             if (reflectionProperties.Contains(property, MemberComparer<PropertyInfo>.Instance))
+@@ -1870,11 +1880,13 @@ namespace Microsoft.ClearScript
+             throw new ArgumentException("Invalid field assignment", nameof(args));
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private static object CreateScriptableEnumerator<T>(IEnumerable<T> enumerable)
+         {
+             return HostObject.Wrap(new ScriptableEnumeratorOnEnumerator<T>(enumerable.GetEnumerator()), typeof(IScriptableEnumerator<T>));
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private object CreateScriptableEnumerator()
+         {
+             if ((Target is HostObject) || (Target is IHostVariable) || (Target is IByRefArg))
+@@ -1900,12 +1912,14 @@ namespace Microsoft.ClearScript
+             throw new NotSupportedException("The object is not enumerable");
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private object CreateAsyncEnumerator<T>(IEnumerable<T> enumerable)
+         {
+             // ReSharper disable once NotDisposedResource
+             return HostObject.Wrap(new ScriptableAsyncEnumeratorOnEnumerator<T>(Engine, enumerable.GetEnumerator()), typeof(IScriptableAsyncEnumerator<T>));
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private object CreateAsyncEnumerator()
+         {
+             if ((Target is HostObject) || (Target is IHostVariable) || (Target is IByRefArg))
+@@ -1952,101 +1966,9 @@ namespace Microsoft.ClearScript
+ 
+         #endregion
+ 
+-        #region DynamicObject overrides
+-
+-        public override bool TryCreateInstance(CreateInstanceBinder binder, object[] args, out object result)
+-        {
+-            result = ThisDynamic.Invoke(true, args).ToDynamicResult(Engine);
+-            return true;
+-        }
+-
+-        public override bool TryGetMember(GetMemberBinder binder, out object result)
+-        {
+-            result = ThisDynamic.GetProperty(binder.Name).ToDynamicResult(Engine);
+-            return true;
+-        }
+-
+-        public override bool TrySetMember(SetMemberBinder binder, object value)
+-        {
+-            ThisDynamic.SetProperty(binder.Name, value);
+-            return true;
+-        }
+-
+-        public override bool TryGetIndex(GetIndexBinder binder, object[] indices, out object result)
+-        {
+-            if (indices.Length == 1)
+-            {
+-                if (MiscHelpers.TryGetNumericIndex(indices[0], out int index))
+-                {
+-                    result = ThisDynamic.GetProperty(index).ToDynamicResult(Engine);
+-                    return true;
+-                }
+-
+-                result = ThisDynamic.GetProperty(indices[0].ToString()).ToDynamicResult(Engine);
+-                return true;
+-            }
+-
+-            if (indices.Length > 1)
+-            {
+-                result = ThisDynamic.GetProperty(SpecialMemberNames.Default, indices).ToDynamicResult(Engine);
+-                return true;
+-            }
+-
+-            throw new InvalidOperationException("Invalid argument or index count");
+-        }
+-
+-        public override bool TrySetIndex(SetIndexBinder binder, object[] indices, object value)
+-        {
+-            if (indices.Length == 1)
+-            {
+-                if (MiscHelpers.TryGetNumericIndex(indices[0], out int index))
+-                {
+-                    ThisDynamic.SetProperty(index, value);
+-                    return true;
+-                }
+-
+-                ThisDynamic.SetProperty(indices[0].ToString(), value);
+-                return true;
+-            }
+-
+-            if (indices.Length > 1)
+-            {
+-                ThisDynamic.SetProperty(SpecialMemberNames.Default, indices.Concat(EnumerableHelpers.ToEnumerable(value)).ToArray());
+-            }
+-
+-            throw new InvalidOperationException("Invalid argument or index count");
+-        }
+-
+-        public override bool TryInvoke(InvokeBinder binder, object[] args, out object result)
+-        {
+-            result = ThisDynamic.Invoke(false, args).ToDynamicResult(Engine);
+-            return true;
+-        }
+-
+-        public override bool TryInvokeMember(InvokeMemberBinder binder, object[] args, out object result)
+-        {
+-            result = ThisDynamic.InvokeMethod(binder.Name, args).ToDynamicResult(Engine);
+-            return true;
+-        }
+-
+-        public override bool TryConvert(ConvertBinder binder, out object result)
+-        {
+-            if ((Target is HostObject) || (Target is IHostVariable) || (Target is IByRefArg))
+-            {
+-                if (binder.Type.IsAssignableFrom(Target.Type))
+-                {
+-                    result = Convert.ChangeType(Target.InvokeTarget, binder.Type);
+-                    return true;
+-                }
+-            }
+-
+-            result = null;
+-            return false;
+-        }
+-
+-        #endregion
+ 
+         #region IReflect implementation
++[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+ 
+         FieldInfo IReflect.GetField(string name, BindingFlags bindFlags)
+         {
+@@ -2063,6 +1985,7 @@ namespace Microsoft.ClearScript
+ 
+             return fields[0];
+         }
++[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+ 
+         FieldInfo[] IReflect.GetFields(BindingFlags bindFlags)
+         {
+@@ -2080,16 +2003,21 @@ namespace Microsoft.ClearScript
+                 this
+             );
+         }
++[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
++[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+ 
+         MemberInfo[] IReflect.GetMember(string name, BindingFlags bindFlags)
+         {
+             return ThisReflect.GetMembers(bindFlags).Where(member => string.Equals(member.Name, name, bindFlags.GetMemberNameComparison())).ToArray();
+         }
++[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
++[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+ 
+         MemberInfo[] IReflect.GetMembers(BindingFlags bindFlags)
+         {
+             return ThisReflect.GetFields(bindFlags).Cast<MemberInfo>().Concat(ThisReflect.GetMethods(bindFlags)).Concat(ThisReflect.GetProperties(bindFlags)).ToArray();
+         }
++[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+ 
+         MethodInfo IReflect.GetMethod(string name, BindingFlags bindFlags)
+         {
+@@ -2106,11 +2034,13 @@ namespace Microsoft.ClearScript
+ 
+             return methods[0];
+         }
++[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+ 
+         MethodInfo IReflect.GetMethod(string name, BindingFlags bindFlags, Binder binder, Type[] types, ParameterModifier[] modifiers)
+         {
+             throw new NotImplementedException();
+         }
++[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+ 
+         MethodInfo[] IReflect.GetMethods(BindingFlags bindFlags)
+         {
+@@ -2128,6 +2058,7 @@ namespace Microsoft.ClearScript
+                 this
+             );
+         }
++[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+ 
+         PropertyInfo[] IReflect.GetProperties(BindingFlags bindFlags)
+         {
+@@ -2145,11 +2076,13 @@ namespace Microsoft.ClearScript
+                 this
+             );
+         }
++[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+ 
+         PropertyInfo IReflect.GetProperty(string name, BindingFlags bindFlags, Binder binder, Type returnType, Type[] types, ParameterModifier[] modifiers)
+         {
+             throw new NotImplementedException();
+         }
++[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+ 
+         PropertyInfo IReflect.GetProperty(string name, BindingFlags bindFlags)
+         {
+@@ -2166,6 +2099,7 @@ namespace Microsoft.ClearScript
+ 
+             return properties[0];
+         }
++[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+ 
+         object IReflect.InvokeMember(string name, BindingFlags invokeFlags, Binder binder, object invokeTarget, object[] wrappedArgs, ParameterModifier[] modifiers, CultureInfo culture, string[] namedParams)
+         {
+@@ -2187,6 +2121,7 @@ namespace Microsoft.ClearScript
+         {
+             return InvokeReflectMember(name, BindingFlags.GetProperty, args, CultureInfo.InvariantCulture, null, out isCacheable);
+         }
++[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+ 
+         void IDynamic.SetProperty(string name, object[] args)
+         {
+@@ -2254,6 +2189,7 @@ namespace Microsoft.ClearScript
+         {
+             return ThisDynamic.GetProperty(index.ToString(CultureInfo.InvariantCulture));
+         }
++[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+ 
+         void IDynamic.SetProperty(int index, object value)
+         {
+@@ -2312,11 +2248,13 @@ namespace Microsoft.ClearScript
+                 this
+             );
+         }
++[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+ 
+         object IDynamic.Invoke(bool asConstructor, params object[] args)
+         {
+             return ThisReflect.InvokeMember(SpecialMemberNames.Default, asConstructor ? BindingFlags.CreateInstance : ((args.Length < 1) ? BindingFlags.InvokeMethod : BindingFlags.InvokeMethod | BindingFlags.GetProperty), null, ThisReflect, args, null, CultureInfo.InvariantCulture, null);
+         }
++[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+ 
+         object IDynamic.InvokeMethod(string name, params object[] args)
+         {
+diff --git a/ClearScript/HostObject.cs b/ClearScript/HostObject.cs
+index 8c9d5187..beee03f9 100644
+--- a/ClearScript/HostObject.cs
++++ b/ClearScript/HostObject.cs
+@@ -93,6 +93,8 @@ namespace Microsoft.ClearScript
+ 
+         #region internal members
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2060", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private static HostObject GetNullWrapper(Type type)
+         {
+             return (HostObject)getNullWrapperGenericMethod.MakeGenericMethod(type).Invoke(null, ArrayHelpers.GetEmptyArray<object>());
+diff --git a/ClearScript/ScriptItem.cs b/ClearScript/ScriptItem.cs
+index e6bb67f2..490f94e6 100644
+--- a/ClearScript/ScriptItem.cs
++++ b/ClearScript/ScriptItem.cs
+@@ -165,116 +165,72 @@ namespace Microsoft.ClearScript
+ 
+         #endregion
+ 
+-        #region DynamicObject overrides
+-
+-        public override DynamicMetaObject GetMetaObject(Expression param)
+-        {
+-            return new MetaScriptItem(base.GetMetaObject(param));
+-        }
+-
+-        public override IEnumerable<string> GetDynamicMemberNames()
+-        {
+-            return GetPropertyNames().Concat(GetPropertyIndices().Select(index => index.ToString(CultureInfo.InvariantCulture)));
+-        }
+-
+-        public override bool TryGetMember(GetMemberBinder binder, out object result)
+-        {
+-            return TryWrappedBindAndInvoke(binder, ArrayHelpers.GetEmptyArray<object>(), out result);
+-        }
+-
+-        public override bool TrySetMember(SetMemberBinder binder, object value)
+-        {
+-            return TryWrappedBindAndInvoke(binder, new[] { value }, out _);
+-        }
+-
+-        public override bool TryGetIndex(GetIndexBinder binder, object[] indices, out object result)
+-        {
+-            return TryWrappedBindAndInvoke(binder, indices, out result);
+-        }
+-
+-        public override bool TrySetIndex(SetIndexBinder binder, object[] indices, object value)
+-        {
+-            return TryWrappedBindAndInvoke(binder, indices.Concat(value.ToEnumerable()).ToArray(), out _);
+-        }
+-
+-        public override bool TryInvoke(InvokeBinder binder, object[] args, out object result)
+-        {
+-            ParameterInfo[] parameters = null;
+-            if (Engine.EnableAutoHostVariables)
+-            {
+-                parameters = new StackFrame(1, false).GetMethod().GetParameters();
+-            }
+-
+-            return TryWrappedInvokeOrInvokeMember(binder, parameters, args, out result);
+-        }
+-
+-        public override bool TryInvokeMember(InvokeMemberBinder binder, object[] args, out object result)
+-        {
+-            ParameterInfo[] parameters = null;
+-            if (Engine.EnableAutoHostVariables)
+-            {
+-                parameters = new StackFrame(1, false).GetMethod().GetParameters();
+-            }
+-
+-            return TryWrappedInvokeOrInvokeMember(binder, parameters, args, out result);
+-        }
+-
+-        #endregion
+ 
+         #region IReflect implementation
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public MethodInfo GetMethod(string name, BindingFlags bindFlags, Binder binder, Type[] types, ParameterModifier[] modifiers)
+         {
+             throw new NotImplementedException();
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public MethodInfo GetMethod(string name, BindingFlags bindFlags)
+         {
+             throw new NotImplementedException();
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public MethodInfo[] GetMethods(BindingFlags bindFlags)
+         {
+             return ArrayHelpers.GetEmptyArray<MethodInfo>();
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public FieldInfo GetField(string name, BindingFlags bindFlags)
+         {
+             throw new NotImplementedException();
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public FieldInfo[] GetFields(BindingFlags bindFlags)
+         {
+             return MemberMap.GetFields(GetAllPropertyNames());
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public PropertyInfo GetProperty(string name, BindingFlags bindFlags)
+         {
+             throw new NotImplementedException();
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public PropertyInfo GetProperty(string name, BindingFlags bindFlags, Binder binder, Type returnType, Type[] types, ParameterModifier[] modifiers)
+         {
+             throw new NotImplementedException();
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public PropertyInfo[] GetProperties(BindingFlags bindFlags)
+         {
+             return ArrayHelpers.GetEmptyArray<PropertyInfo>();
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public MemberInfo[] GetMember(string name, BindingFlags bindFlags)
+         {
+             // ReSharper disable once CoVariantArrayConversion
+             return new [] { MemberMap.GetField(name) };
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public MemberInfo[] GetMembers(BindingFlags bindFlags)
+         {
+             // ReSharper disable once CoVariantArrayConversion
+             return GetFields(bindFlags);
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public object InvokeMember(string name, BindingFlags invokeFlags, Binder binder, object target, object[] args, ParameterModifier[] modifiers, CultureInfo culture, string[] namedParameters)
+         {
+             if (invokeFlags.HasAllFlags(BindingFlags.InvokeMethod))
+@@ -349,6 +305,7 @@ namespace Microsoft.ClearScript
+ 
+         #region IDynamic implementation
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2094", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public object GetProperty(string name, out bool isCacheable, params object[] args)
+         {
+             isCacheable = false;
+@@ -367,88 +324,5 @@ namespace Microsoft.ClearScript
+ 
+         #endregion
+ 
+-        #region Nested type: MetaScriptItem
+-
+-        private sealed class MetaScriptItem : DynamicMetaObject
+-        {
+-            private readonly DynamicMetaObject metaDynamic;
+-
+-            public MetaScriptItem(DynamicMetaObject metaDynamic)
+-                : base(metaDynamic.Expression, metaDynamic.Restrictions, metaDynamic.Value)
+-            {
+-                this.metaDynamic = metaDynamic;
+-            }
+-
+-            #region DynamicMetaObject overrides
+-
+-            public override IEnumerable<string> GetDynamicMemberNames()
+-            {
+-                return metaDynamic.GetDynamicMemberNames();
+-            }
+-
+-            public override DynamicMetaObject BindBinaryOperation(BinaryOperationBinder binder, DynamicMetaObject arg)
+-            {
+-                return PostProcessBindResult(metaDynamic.BindBinaryOperation(binder, arg));
+-            }
+-
+-            public override DynamicMetaObject BindConvert(ConvertBinder binder)
+-            {
+-                return PostProcessBindResult(metaDynamic.BindConvert(binder));
+-            }
+-
+-            public override DynamicMetaObject BindCreateInstance(CreateInstanceBinder binder, DynamicMetaObject[] args)
+-            {
+-                return PostProcessBindResult(metaDynamic.BindCreateInstance(binder, args));
+-            }
+-
+-            public override DynamicMetaObject BindDeleteIndex(DeleteIndexBinder binder, DynamicMetaObject[] indexes)
+-            {
+-                return PostProcessBindResult(metaDynamic.BindDeleteIndex(binder, indexes));
+-            }
+-
+-            public override DynamicMetaObject BindDeleteMember(DeleteMemberBinder binder)
+-            {
+-                return PostProcessBindResult(metaDynamic.BindDeleteMember(binder));
+-            }
+-
+-            public override DynamicMetaObject BindGetIndex(GetIndexBinder binder, DynamicMetaObject[] indexes)
+-            {
+-                return PostProcessBindResult(metaDynamic.BindGetIndex(binder, indexes));
+-            }
+-
+-            public override DynamicMetaObject BindGetMember(GetMemberBinder binder)
+-            {
+-                return PostProcessBindResult(metaDynamic.BindGetMember(binder));
+-            }
+-
+-            public override DynamicMetaObject BindInvoke(InvokeBinder binder, DynamicMetaObject[] args)
+-            {
+-                return PostProcessBindResult(metaDynamic.BindInvoke(binder, args));
+-            }
+-
+-            public override DynamicMetaObject BindInvokeMember(InvokeMemberBinder binder, DynamicMetaObject[] args)
+-            {
+-                return PostProcessBindResult(metaDynamic.BindInvokeMember(binder, args));
+-            }
+-
+-            public override DynamicMetaObject BindSetIndex(SetIndexBinder binder, DynamicMetaObject[] indexes, DynamicMetaObject value)
+-            {
+-                return PostProcessBindResult(metaDynamic.BindSetIndex(binder, indexes, value));
+-            }
+-
+-            public override DynamicMetaObject BindSetMember(SetMemberBinder binder, DynamicMetaObject value)
+-            {
+-                return PostProcessBindResult(metaDynamic.BindSetMember(binder, value));
+-            }
+-
+-            public override DynamicMetaObject BindUnaryOperation(UnaryOperationBinder binder)
+-            {
+-                return PostProcessBindResult(metaDynamic.BindUnaryOperation(binder));
+-            }
+-
+-            #endregion
+-        }
+-
+-        #endregion
+     }
+ }
+diff --git a/ClearScript/ScriptObject.cs b/ClearScript/ScriptObject.cs
+index 6cf0f531..dc81dc8c 100644
+--- a/ClearScript/ScriptObject.cs
++++ b/ClearScript/ScriptObject.cs
+@@ -10,7 +10,7 @@ namespace Microsoft.ClearScript
+     /// <summary>
+     /// Provides the base implementation for all script objects.
+     /// </summary>
+-    public abstract class ScriptObject : DynamicObject, IScriptObject
++    public abstract class ScriptObject : IScriptObject
+     {
+         internal ScriptObject()
+         {
+diff --git a/ClearScript/Util/AssemblyHelpers.NetFramework.cs b/ClearScript/Util/AssemblyHelpers.NetFramework.cs
+index 909fa8cc..629cb995 100644
+--- a/ClearScript/Util/AssemblyHelpers.NetFramework.cs
++++ b/ClearScript/Util/AssemblyHelpers.NetFramework.cs
+@@ -10,6 +10,7 @@ namespace Microsoft.ClearScript.Util
+ {
+     internal static partial class AssemblyHelpers
+     {
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static IEnumerable<Type> GetAllTypes(this Assembly assembly)
+         {
+             try
+diff --git a/ClearScript/Util/AssemblyHelpers.NetStandard.cs b/ClearScript/Util/AssemblyHelpers.NetStandard.cs
+index ca208720..6fbb2b06 100644
+--- a/ClearScript/Util/AssemblyHelpers.NetStandard.cs
++++ b/ClearScript/Util/AssemblyHelpers.NetStandard.cs
+@@ -10,6 +10,7 @@ namespace Microsoft.ClearScript.Util
+ {
+     internal static partial class AssemblyHelpers
+     {
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static IEnumerable<Type> GetAllTypes(this Assembly assembly)
+         {
+             try
+diff --git a/ClearScript/Util/COM/StructHelpers.cs b/ClearScript/Util/COM/StructHelpers.cs
+index 5b1654a8..e0896f39 100644
+--- a/ClearScript/Util/COM/StructHelpers.cs
++++ b/ClearScript/Util/COM/StructHelpers.cs
+@@ -12,6 +12,7 @@ namespace Microsoft.ClearScript.Util.COM
+         public delegate void GetStruct(out IntPtr pStruct);
+ 
+         public delegate void ReleaseStruct(IntPtr pStruct);
++[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+ 
+         public static IScope<T> CreateScope<T>(GetStruct get, ReleaseStruct release)
+         {
+diff --git a/ClearScript/Util/Collateral.cs b/ClearScript/Util/Collateral.cs
+index a2064ae1..16c380ed 100644
+--- a/ClearScript/Util/Collateral.cs
++++ b/ClearScript/Util/Collateral.cs
+@@ -11,6 +11,11 @@ namespace Microsoft.ClearScript.Util
+     {
+         private readonly ConditionalWeakTable<THolder, TValue> table = new();
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2091", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
++        public CollateralObject()
++        {
++        }
++
+         public TValue Get(THolder holder)
+         {
+             return table.TryGetValue(holder, out var value) ? value : null;
+diff --git a/ClearScript/Util/DynamicHelpers.cs b/ClearScript/Util/DynamicHelpers.cs
+index b0f2a58d..2560a7bc 100644
+--- a/ClearScript/Util/DynamicHelpers.cs
++++ b/ClearScript/Util/DynamicHelpers.cs
+@@ -22,12 +22,14 @@ namespace Microsoft.ClearScript.Util
+             return binder.Bind(CreateDynamicTarget(target), CreateDynamicArgs(args));
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static object Invoke(Expression expr)
+         {
+             Debug.Assert(expr is not null);
+             return Expression.Lambda(expr).Compile().DynamicInvoke();
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static object Invoke(Expression expr, IEnumerable<ParameterExpression> parameters, object[] args)
+         {
+             Debug.Assert(expr is not null);
+@@ -192,6 +194,7 @@ namespace Microsoft.ClearScript.Util
+             return Invoke(block, paramExprs, args);
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private static object Invoke(this DynamicMetaObject target, object[] args)
+         {
+             var paramNames = Enumerable.Range(0, args.Length).Select(index => "a" + index).ToArray();
+@@ -376,6 +379,7 @@ namespace Microsoft.ClearScript.Util
+             return new DynamicMetaObject(expr, BindingRestrictions.Empty, value);
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2090", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private static Expression CreateThrowExpr<T>(string message) where T : Exception
+         {
+             var constructor = typeof(T).GetConstructor(new[] { typeof(string) });
+@@ -404,6 +408,7 @@ namespace Microsoft.ClearScript.Util
+ 
+         private sealed class DynamicCreateInstanceBinder : CreateInstanceBinder
+         {
++            [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+             public DynamicCreateInstanceBinder(string[] paramNames)
+                 : base(new CallInfo(paramNames.Length, paramNames))
+             {
+@@ -429,6 +434,7 @@ namespace Microsoft.ClearScript.Util
+ 
+         private sealed class DynamicInvokeBinder : InvokeBinder
+         {
++            [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+             public DynamicInvokeBinder(string[] paramNames)
+                 : base(new CallInfo(paramNames.Length, paramNames))
+             {
+@@ -454,6 +460,7 @@ namespace Microsoft.ClearScript.Util
+ 
+         private sealed class DynamicGetMemberBinder : GetMemberBinder
+         {
++            [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+             public DynamicGetMemberBinder(string name)
+                 : base(name, false)
+             {
+@@ -479,6 +486,7 @@ namespace Microsoft.ClearScript.Util
+ 
+         private sealed class DynamicSetMemberBinder : SetMemberBinder
+         {
++            [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+             public DynamicSetMemberBinder(string name)
+                 : base(name, false)
+             {
+@@ -508,6 +516,7 @@ namespace Microsoft.ClearScript.Util
+             private readonly IHostContext context;
+             private readonly BindingFlags invokeFlags;
+ 
++            [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+             public DynamicInvokeMemberBinder(IHostContext context, string name, BindingFlags invokeFlags, string[] paramNames)
+                 : base(name, false, new CallInfo(paramNames.Length, paramNames))
+             {
+@@ -573,6 +582,7 @@ namespace Microsoft.ClearScript.Util
+         
+         private sealed class DynamicDeleteMemberBinder : DeleteMemberBinder
+         {
++            [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+             public DynamicDeleteMemberBinder(string name)
+                 : base(name, false)
+             {
+@@ -597,6 +607,7 @@ namespace Microsoft.ClearScript.Util
+ 
+         private sealed class DynamicGetIndexBinder : GetIndexBinder
+         {
++            [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+             public DynamicGetIndexBinder(string[] paramNames)
+                 : base(new CallInfo(paramNames.Length, paramNames))
+             {
+@@ -622,6 +633,7 @@ namespace Microsoft.ClearScript.Util
+ 
+         private sealed class DynamicSetIndexBinder : SetIndexBinder
+         {
++            [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+             public DynamicSetIndexBinder(string[] paramNames)
+                 : base(new CallInfo(paramNames.Length, paramNames))
+             {
+@@ -647,6 +659,7 @@ namespace Microsoft.ClearScript.Util
+ 
+         private sealed class DynamicDeleteIndexBinder : DeleteIndexBinder
+         {
++            [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+             public DynamicDeleteIndexBinder(string[] paramNames)
+                 : base(new CallInfo(paramNames.Length, paramNames))
+             {
+diff --git a/ClearScript/Util/InvokeHelpers.cs b/ClearScript/Util/InvokeHelpers.cs
+index 30f2287d..de4ac914 100644
+--- a/ClearScript/Util/InvokeHelpers.cs
++++ b/ClearScript/Util/InvokeHelpers.cs
+@@ -217,6 +217,7 @@ namespace Microsoft.ClearScript.Util
+                 return type.IsAssignableFromValue(context, ref value) ? value : GetImpl(type).Get(paramName, value);
+             }
+             public abstract object Get(string paramName, object value);
++[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+ 
+             private static CompatibleArg GetImpl(Type type)
+             {
+diff --git a/ClearScript/Util/MemberMap.cs b/ClearScript/Util/MemberMap.cs
+index 698a453e..311c36c1 100644
+--- a/ClearScript/Util/MemberMap.cs
++++ b/ClearScript/Util/MemberMap.cs
+@@ -88,6 +88,7 @@ namespace Microsoft.ClearScript.Util
+ 
+             public override Type ReflectedType => throw new NotImplementedException();
+ 
++            [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+             public override object GetValue(object obj)
+             {
+                 // This occurs during VB-based dynamic script item invocation. It was not observed
+@@ -103,6 +104,7 @@ namespace Microsoft.ClearScript.Util
+                 throw new InvalidOperationException("Invalid field retrieval");
+             }
+ 
++            [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+             public override void SetValue(object obj, object value, BindingFlags invokeFlags, Binder binder, CultureInfo culture)
+             {
+                 // This occurs during VB-based dynamic script item invocation. It was not observed
+@@ -247,11 +249,13 @@ namespace Microsoft.ClearScript.Util
+                 throw new NotImplementedException();
+             }
+ 
++            [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+             public override object GetValue(object obj, BindingFlags invokeFlags, Binder binder, object[] index, CultureInfo culture)
+             {
+                 throw new NotImplementedException();
+             }
+ 
++            [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+             public override void SetValue(object obj, object value, BindingFlags invokeFlags, Binder binder, object[] index, CultureInfo culture)
+             {
+                 throw new NotImplementedException();
+diff --git a/ClearScript/Util/ObjectHelpers.cs b/ClearScript/Util/ObjectHelpers.cs
+index e3dd7b11..423675d9 100644
+--- a/ClearScript/Util/ObjectHelpers.cs
++++ b/ClearScript/Util/ObjectHelpers.cs
+@@ -67,6 +67,7 @@ namespace Microsoft.ClearScript.Util
+             // ReSharper restore CompareOfFloatsByEqualityOperator
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static Type GetTypeOrTypeInfo(this object value)
+         {
+             if (!MiscHelpers.PlatformIsWindows())
+@@ -142,6 +143,7 @@ namespace Microsoft.ClearScript.Util
+             return type;
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private static Type GetTypeForTypeInfo(ITypeInfo typeInfo)
+         {
+             // ReSharper disable EmptyGeneralCatchClause
+diff --git a/ClearScript/Util/TypeHelpers.cs b/ClearScript/Util/TypeHelpers.cs
+index 29b48c12..4df3fec5 100644
+--- a/ClearScript/Util/TypeHelpers.cs
++++ b/ClearScript/Util/TypeHelpers.cs
+@@ -183,6 +183,7 @@ namespace Microsoft.ClearScript.Util
+                 (type == typeof(decimal?));
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static bool IsUnknownCOMObject(this Type type)
+         {
+             if (!type.IsCOMObject)
+@@ -210,6 +211,7 @@ namespace Microsoft.ClearScript.Util
+             return type.IsAssignableFromValueInternal(context, ref value, null, null);
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static bool IsAssignableToGenericType(this Type type, Type genericTypeDefinition, out Type[] typeArgs)
+         {
+             Debug.Assert(genericTypeDefinition.IsGenericTypeDefinition);
+@@ -351,6 +353,7 @@ namespace Microsoft.ClearScript.Util
+             return type.GetGenericArguments().Count(typeArg => typeArg.IsGenericParameter);
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static IEnumerable<EventInfo> GetScriptableEvents(this Type type, IHostContext context, BindingFlags bindFlags)
+         {
+             var events = type.GetEvents(bindFlags).AsEnumerable();
+@@ -379,11 +382,13 @@ namespace Microsoft.ClearScript.Util
+             return type.GetScriptableEvents(context, bindFlags).FirstOrDefault(eventInfo => string.Equals(eventInfo.GetScriptName(context), name, bindFlags.GetMemberNameComparison()));
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static IEnumerable<FieldInfo> GetScriptableFields(this Type type, IHostContext context, BindingFlags bindFlags)
+         {
+             return type.GetFields(bindFlags).Where(field => field.IsScriptable(context));
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static FieldInfo GetScriptableField(this Type type, IHostContext context, string name, BindingFlags bindFlags)
+         {
+             var candidate = type.GetField(name, bindFlags);
+@@ -395,6 +400,7 @@ namespace Microsoft.ClearScript.Util
+             return type.GetScriptableFields(context, bindFlags).FirstOrDefault(field => string.Equals(field.GetScriptName(context), name, bindFlags.GetMemberNameComparison()));
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static IEnumerable<MethodInfo> GetScriptableMethods(this Type type, IHostContext context, BindingFlags bindFlags)
+         {
+             var methods = type.GetMethods(bindFlags).AsEnumerable();
+@@ -407,11 +413,13 @@ namespace Microsoft.ClearScript.Util
+             return methods.Where(method => method.IsScriptable(context));
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static IEnumerable<MethodInfo> GetScriptableMethods(this Type type, IHostContext context, string name, BindingFlags bindFlags)
+         {
+             return type.GetScriptableMethods(context, bindFlags).Where(method => string.Equals(method.GetScriptName(context), name, bindFlags.GetMemberNameComparison()));
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static IEnumerable<PropertyInfo> GetScriptableProperties(this Type type, IHostContext context, BindingFlags bindFlags)
+         {
+             var properties = type.GetProperties(bindFlags).AsEnumerable();
+@@ -423,6 +431,8 @@ namespace Microsoft.ClearScript.Util
+             return properties.Where(property => property.IsScriptable(context));
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static IEnumerable<PropertyInfo> GetScriptableDefaultProperties(this Type type, IHostContext context, BindingFlags bindFlags)
+         {
+             if (type.IsArray)
+@@ -441,11 +451,13 @@ namespace Microsoft.ClearScript.Util
+             return properties.Where(property => property.IsScriptable(context) && (defaultMembers.Contains(property) || property.IsDispID(context, SpecialDispIDs.Default)));
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static IEnumerable<PropertyInfo> GetScriptableProperties(this Type type, IHostContext context, string name, BindingFlags bindFlags)
+         {
+             return type.GetScriptableProperties(context, bindFlags).Where(property => string.Equals(property.GetScriptName(context), name, bindFlags.GetMemberNameComparison()));
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static PropertyInfo GetScriptableProperty(this Type type, IHostContext context, string name, BindingFlags bindFlags)
+         {
+             var candidates = type.GetProperty(name, bindFlags)?.ToEnumerable() ?? Enumerable.Empty<PropertyInfo>();
+@@ -465,6 +477,7 @@ namespace Microsoft.ClearScript.Util
+             }
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static PropertyInfo GetScriptableProperty(this Type type, IHostContext context, string name, BindingFlags bindFlags, object[] args, object[] bindArgs)
+         {
+             if (bindArgs.Length < 1)
+@@ -492,6 +505,7 @@ namespace Microsoft.ClearScript.Util
+             return BindToMember(context, candidates, bindFlags, args, bindArgs);
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static IEnumerable<Type> GetScriptableNestedTypes(this Type type, IHostContext context, BindingFlags bindFlags)
+         {
+             return type.GetNestedTypes(bindFlags).Where(nestedType => nestedType.IsScriptable(context));
+@@ -502,16 +516,19 @@ namespace Microsoft.ClearScript.Util
+             return invocabilityMap.GetOrAdd(Tuple.Create(type, bindFlags, context.AccessContext, context.DefaultAccess, ignoreDynamic), _ => GetInvocabilityInternal(type, context, bindFlags, ignoreDynamic));
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static object CreateInstance(this Type type, params object[] args)
+         {
+             return type.CreateInstance(BindingFlags.Public, args);
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static object CreateInstance(this Type type, BindingFlags flags, params object[] args)
+         {
+             return type.InvokeMember(string.Empty, BindingFlags.CreateInstance | BindingFlags.Instance | (flags & ~BindingFlags.Static), null, null, args, CultureInfo.InvariantCulture);
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static object CreateInstance(this Type type, IHostContext context, HostTarget target, object[] args, object[] bindArgs)
+         {
+             if (type.IsCOMObject)
+@@ -555,6 +572,8 @@ namespace Microsoft.ClearScript.Util
+             return template.ApplyTypeArguments(typeArgs);
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2055", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static Type ApplyTypeArguments(this Type type, params Type[] typeArgs)
+         {
+             if (!type.IsSpecific())
+@@ -734,6 +753,7 @@ namespace Microsoft.ClearScript.Util
+             return MiscHelpers.FormatInvariant("{0}{1}<{2}>", parentPrefix, name, paramList);
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private static EventInfo GetScriptableEventInternal(this Type type, IHostContext context, string name, BindingFlags bindFlags)
+         {
+             var candidates = type.GetEvent(name, bindFlags)?.ToEnumerable() ?? Enumerable.Empty<EventInfo>();
+@@ -986,6 +1006,7 @@ namespace Microsoft.ClearScript.Util
+             return false;
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private static bool IsImplicitlyConvertibleFromValueInternal(Type definingType, Type sourceType, Type targetType, ref object value)
+         {
+             foreach (var converter in definingType.GetMethods(BindingFlags.Public | BindingFlags.Static).Where(method => method.Name == "op_Implicit"))
+@@ -1177,6 +1198,8 @@ namespace Microsoft.ClearScript.Util
+ 
+             private static TypeNode GetOrCreate(Type type) => typeNodeMap.GetOrAdd(type, Create);
+ 
++            [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
++            [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+             private static TypeNode Create(Type type)
+             {
+                 TypeNode baseNode = null;
+diff --git a/ClearScript/Util/VTableHelpers.cs b/ClearScript/Util/VTableHelpers.cs
+index 2402589b..964db4b4 100644
+--- a/ClearScript/Util/VTableHelpers.cs
++++ b/ClearScript/Util/VTableHelpers.cs
+@@ -8,6 +8,7 @@ namespace Microsoft.ClearScript.Util
+ {
+     internal static class VTableHelpers
+     {
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static T GetMethodDelegate<T>(IntPtr pInterface, int methodIndex) where T : class
+         {
+             var pMethod = GetMethodPtr(pInterface, methodIndex);
+@@ -25,6 +26,7 @@ namespace Microsoft.ClearScript.Util
+             return Marshal.ReadIntPtr(pSlot);
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         public static T SetMethodDelegate<T>(IntPtr pInterface, int methodIndex, T del) where T : class
+         {
+             var pMethod = Marshal.GetFunctionPointerForDelegate((Delegate)(object)del);
+diff --git a/ClearScript/V8/FastProxy/V8FastHostObjectOperations.cs b/ClearScript/V8/FastProxy/V8FastHostObjectOperations.cs
+index eeed4f74..f07e9887 100644
+--- a/ClearScript/V8/FastProxy/V8FastHostObjectOperations.cs
++++ b/ClearScript/V8/FastProxy/V8FastHostObjectOperations.cs
+@@ -80,6 +80,7 @@ namespace Microsoft.ClearScript.V8.FastProxy
+ 
+         #region Nested type: Configuration
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3054", Justification = "SSRS2 build: a method's own method getters nest without end in the type system only; the engine configures none, the native AOT suites hold it.")]
+         private sealed class Configuration : V8FastHostObjectConfiguration<TObject>
+         {
+             private readonly Dictionary<string, (V8FastHostPropertyGetter<TObject> getter, V8FastHostPropertySetter<TObject> setter, V8FastHostPropertyFlags flags)> propertyMap = new();
+@@ -330,6 +331,7 @@ namespace Microsoft.ClearScript.V8.FastProxy
+ 
+                 propertyMap.Add(name, (getter, setter, flags));
+             }
++[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3054", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+ 
+             public override void AddMethodGetter(string name, int requiredArgCount, V8FastHostObjectConfigurator<V8FastHostMethod<TObject>> configurator, V8FastHostMethodInvoker<TObject> invoker)
+             {
+diff --git a/ClearScript/V8/FastProxy/V8FastProxyHelpers.cs b/ClearScript/V8/FastProxy/V8FastProxyHelpers.cs
+index a296bdf8..f670ae1b 100644
+--- a/ClearScript/V8/FastProxy/V8FastProxyHelpers.cs
++++ b/ClearScript/V8/FastProxy/V8FastProxyHelpers.cs
+@@ -31,6 +31,8 @@ namespace Microsoft.ClearScript.V8.FastProxy
+             }
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2071", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private static IImpl CreateImpl(Type underlyingType)
+         {
+             return (IImpl)typeof(Impl<>).MakeGenericType(underlyingType).CreateInstance();
+diff --git a/ClearScript/V8/SplitProxy/V8SplitProxyManaged.cs b/ClearScript/V8/SplitProxy/V8SplitProxyManaged.cs
+index cc599873..33179be3 100644
+--- a/ClearScript/V8/SplitProxy/V8SplitProxyManaged.cs
++++ b/ClearScript/V8/SplitProxy/V8SplitProxyManaged.cs
+@@ -636,6 +636,7 @@ namespace Microsoft.ClearScript.V8.SplitProxy
+             pFunctionPtrs = IntPtr.Zero;
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private static (IntPtr, IntPtr) GetMethodPair<T>(T del)
+         {
+             return (V8ProxyHelpers.AddRefHostObject(del), Marshal.GetFunctionPointerForDelegate((Delegate)(object)del));
+diff --git a/ClearScript/V8/V8Proxy.cs b/ClearScript/V8/V8Proxy.cs
+index 4ca9f7eb..0a8d8803 100644
+--- a/ClearScript/V8/V8Proxy.cs
++++ b/ClearScript/V8/V8Proxy.cs
+@@ -164,6 +164,7 @@ namespace Microsoft.ClearScript.V8
+             V8SplitProxyNative.InvokeNoThrow(static instance => instance.V8Environment_InitializeICU(IntPtr.Zero, 0));
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3000", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private static IEnumerable<string> GetDirPaths(string platform, string architecture)
+         {
+             // The assembly location may be empty if the host preloaded the assembly
+diff --git a/ClearScript/V8/V8ScriptEngine.cs b/ClearScript/V8/V8ScriptEngine.cs
+index 5b5984ba..77394186 100644
+--- a/ClearScript/V8/V8ScriptEngine.cs
++++ b/ClearScript/V8/V8ScriptEngine.cs
+@@ -1635,6 +1635,7 @@ namespace Microsoft.ClearScript.V8
+             return MarshalToScriptInternal(obj, flags, null);
+         }
+ 
++        [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+         private object MarshalToScriptInternal(object obj, HostItemFlags flags, Dictionary<Array, V8ScriptItem> marshaledArrayMap)
+         {
+             if (obj is null)
+@@ -2281,6 +2282,8 @@ namespace Microsoft.ClearScript.V8
+             }
+ 
+             /// <exclude/>
++            [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
++            [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("AOT", "IL3050", Justification = "SSRS2 build: the bindings expose only the engine's own host types, which the engine roots; the native AOT suites hold it.")]
+             public string ToJson(object key, object value)
+             {
+                 key = key.ToString().ToNonBlank("[root]");

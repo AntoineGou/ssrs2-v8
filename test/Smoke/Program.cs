@@ -30,6 +30,8 @@ if (CreatorWorkers.IsChild) return CreatorWorkers.Child(Directory.GetFiles(AppCo
 // (patches/clearscript/0065's blob check, the same way: a child process makes its own blob, 0027's being this one's)
 if (LazyGlobalsBlob.IsChild) { Console.WriteLine("lazy blob: " + LazyGlobals.CheckSnapshot(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First())); return 0; }
 if (EmbeddedScripts.IsChild) { Console.WriteLine("embedded scripts: " + EmbeddedScripts.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First())); return 0; }
+// (patches/clearscript/0068's check, the same way: a child process asks for the trap handler before its first isolate)
+if (WasmTrapHandlers.IsChild) { Console.WriteLine("wasm trap handler: " + WasmTrapHandlers.Child(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First())); return 0; }
 // (patches/clearscript/0027, first: a process makes one snapshot blob and every isolate made after it starts from it)
 var snapshot = SnapshotContexts.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First());
 Console.WriteLine($"snapshot contexts: {snapshot}");
@@ -167,6 +169,10 @@ var keptCleared = KeptObjectsCleared.Check(Directory.GetFiles(AppContext.BaseDir
 Console.WriteLine($"kept objects cleared: {keptCleared}");
 var loadLater = ImportsLoadedLater.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First());
 Console.WriteLine($"imports loaded later: {loadLater}");
+var locales = DefaultLocales.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First());
+Console.WriteLine($"default locale beside background compiles: {locales}");
+var trapHandler = WasmTrapHandlers.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First());
+Console.WriteLine($"wasm trap handler: {trapHandler}");
 if (answer == expected && offset == 0 && calls == HostCalls.Expected && modules == Modules.Expected && microtasks == Microtasks.Expected && realms == CreationContexts.Expected
     && scheduled == ImportSchedulers.Expected && heap == HeapLimits.Expected && referrer == KeptReferrers.Expected && codeLike == CodeLikes.Expected && undetectable == Undetectables.Expected && noReferrer == NoReferrers.Expected && incumbent == Incumbents.Expected
     && evalCallers == EvalCallers.Expected && links == ContextLinks.Expected && wasmMemory == WasmMemoryLimits.Expected
@@ -186,8 +192,9 @@ if (answer == expected && offset == 0 && calls == HostCalls.Expected && modules 
     && embeddedScripts == EmbeddedScripts.Expected && embedderFrames == EmbedderFrames.Expected && rejectedSymbols == RejectedSymbols.Expected
     && internalProperties == InternalProperties.Expected && thrownPlaces == ThrownPlaces.Expected && scriptOffsets == ScriptOffsets.Expected
     && disposedContexts == DisposedContexts.Expected && lazy == LazyGlobals.Expected && lazySnapshot == LazyGlobals.ExpectedSnapshot
-    && keptCleared == KeptObjectsCleared.Expected && loadLater == ImportsLoadedLater.Expected) return 0;
-Console.Error.WriteLine($"expected:\n{expected}\ntime zone offset 0\nhost calls: {HostCalls.Expected}\nmodules: {Modules.Expected}\nmicrotasks: {Microtasks.Expected}\ncreation contexts: {CreationContexts.Expected}\nimport scheduler: {ImportSchedulers.Expected}\nheap limit: {HeapLimits.Expected}\nkept referrer: {KeptReferrers.Expected}\ncode-like: {CodeLikes.Expected}\nundetectable: {Undetectables.Expected}\nno referrer: {NoReferrers.Expected}\nincumbent: {Incumbents.Expected}\neval callers: {EvalCallers.Expected}\ncontext links: {ContextLinks.Expected}\nwasm memory limit: {WasmMemoryLimits.Expected}\ncode generation check: {CodeGenChecks.Expected}\nentry context: {EntryContexts.Expected}\nimmutable global prototype: {ImmutableGlobals.Expected}\nimmutable prototype: {ImmutablePrototypes.Expected}\ninterceptors: {InterceptorObjects.Expected}\nprototype setup: {PrototypeSetups.Expected}\nfunction script id: {FunctionScriptIds.Expected}\nstring arena: {StringArenas.Expected}\nhandles and calls: {HandlesAndCalls.Expected}\ninterceptor tables: {InterceptorTables.Expected}\ninterceptor table guards: {InterceptorTableGuards.Expected}\ncode generation host check: {CodeGenHostChecks.Expected}\ncode-like sources: {CodeLikeSources.Expected}\ncalls in a context: {CallsInContext.Expected}\nimmutable prototype by handle: {ImmutablePrototypesByHandle.Expected}\nproxy kind and target: {ProxyKinds.Expected}\nimport host scheduler: {ImportHostSchedulers.Expected}\nnamed host interceptors: {NamedHostInterceptors.Expected}\ntable queries: {TableQueries.Expected}\nsecurity tokens: {SecurityTokens.Expected}\ncode-like objects: {CodeLikeObjects.Expected}\nsealed read-only space: {SealedReadOnlySpace.Expected}\nrecording functions: {RecordingFunctions.Expected}\ndirect calls in place: {DirectCallsInPlace.Expected}\ntyped calls: {TypedCalls.Expected}\nwatched objects: {WatchedObjects.Expected}\nstring arena limits: {ArenaLimits.Expected}\ncollect once: {CollectOnce.Expected}\npage environment: {PageEnvironment.Expected}\nisolate lifetimes: {IsolateLifetimes.Expected}\nruntimes side by side: {RuntimesSideBySide.Expected}\ncreator workers: {CreatorWorkers.Expected}\nno internal global: {NoInternalGlobals.Expected}\nclock cells: {ClockCells.Expected}\nquery objects: {QueryObjects.Expected}\nthrown symbol: {ThrownSymbols.Expected}\nglobal members: {GlobalMembers.Expected}\ndebug agent one client: {DebugAgentOneClient.Expected}\nembedded scripts: {EmbeddedScripts.Expected}\nembedder frames: {EmbedderFrames.Expected}\nrejected symbols: {RejectedSymbols.Expected}\ninternal properties: {InternalProperties.Expected}\nthrown places: {ThrownPlaces.Expected.Replace("\n", "\\n").Replace("\t", "\\t")}\nscript offsets: {ScriptOffsets.Expected}\ndisposed contexts: {DisposedContexts.Expected}\nlazy globals: {LazyGlobals.Expected} | {LazyGlobals.ExpectedSnapshot}\nkept objects cleared: {KeptObjectsCleared.Expected}\nimports loaded later: {ImportsLoadedLater.Expected}");
+    && keptCleared == KeptObjectsCleared.Expected && loadLater == ImportsLoadedLater.Expected
+    && locales == DefaultLocales.Expected && trapHandler == WasmTrapHandlers.Expected) return 0;
+Console.Error.WriteLine($"expected:\n{expected}\ntime zone offset 0\nhost calls: {HostCalls.Expected}\nmodules: {Modules.Expected}\nmicrotasks: {Microtasks.Expected}\ncreation contexts: {CreationContexts.Expected}\nimport scheduler: {ImportSchedulers.Expected}\nheap limit: {HeapLimits.Expected}\nkept referrer: {KeptReferrers.Expected}\ncode-like: {CodeLikes.Expected}\nundetectable: {Undetectables.Expected}\nno referrer: {NoReferrers.Expected}\nincumbent: {Incumbents.Expected}\neval callers: {EvalCallers.Expected}\ncontext links: {ContextLinks.Expected}\nwasm memory limit: {WasmMemoryLimits.Expected}\ncode generation check: {CodeGenChecks.Expected}\nentry context: {EntryContexts.Expected}\nimmutable global prototype: {ImmutableGlobals.Expected}\nimmutable prototype: {ImmutablePrototypes.Expected}\ninterceptors: {InterceptorObjects.Expected}\nprototype setup: {PrototypeSetups.Expected}\nfunction script id: {FunctionScriptIds.Expected}\nstring arena: {StringArenas.Expected}\nhandles and calls: {HandlesAndCalls.Expected}\ninterceptor tables: {InterceptorTables.Expected}\ninterceptor table guards: {InterceptorTableGuards.Expected}\ncode generation host check: {CodeGenHostChecks.Expected}\ncode-like sources: {CodeLikeSources.Expected}\ncalls in a context: {CallsInContext.Expected}\nimmutable prototype by handle: {ImmutablePrototypesByHandle.Expected}\nproxy kind and target: {ProxyKinds.Expected}\nimport host scheduler: {ImportHostSchedulers.Expected}\nnamed host interceptors: {NamedHostInterceptors.Expected}\ntable queries: {TableQueries.Expected}\nsecurity tokens: {SecurityTokens.Expected}\ncode-like objects: {CodeLikeObjects.Expected}\nsealed read-only space: {SealedReadOnlySpace.Expected}\nrecording functions: {RecordingFunctions.Expected}\ndirect calls in place: {DirectCallsInPlace.Expected}\ntyped calls: {TypedCalls.Expected}\nwatched objects: {WatchedObjects.Expected}\nstring arena limits: {ArenaLimits.Expected}\ncollect once: {CollectOnce.Expected}\npage environment: {PageEnvironment.Expected}\nisolate lifetimes: {IsolateLifetimes.Expected}\nruntimes side by side: {RuntimesSideBySide.Expected}\ncreator workers: {CreatorWorkers.Expected}\nno internal global: {NoInternalGlobals.Expected}\nclock cells: {ClockCells.Expected}\nquery objects: {QueryObjects.Expected}\nthrown symbol: {ThrownSymbols.Expected}\nglobal members: {GlobalMembers.Expected}\ndebug agent one client: {DebugAgentOneClient.Expected}\nembedded scripts: {EmbeddedScripts.Expected}\nembedder frames: {EmbedderFrames.Expected}\nrejected symbols: {RejectedSymbols.Expected}\ninternal properties: {InternalProperties.Expected}\nthrown places: {ThrownPlaces.Expected.Replace("\n", "\\n").Replace("\t", "\\t")}\nscript offsets: {ScriptOffsets.Expected}\ndisposed contexts: {DisposedContexts.Expected}\nlazy globals: {LazyGlobals.Expected} | {LazyGlobals.ExpectedSnapshot}\nkept objects cleared: {KeptObjectsCleared.Expected}\nimports loaded later: {ImportsLoadedLater.Expected}\ndefault locale beside background compiles: {DefaultLocales.Expected}\nwasm trap handler: {WasmTrapHandlers.Expected}");
 return 1;
 
 // patches/clearscript/0012: an import() in code a kept script made (a Function's, here called from the host, outside any
@@ -456,10 +463,10 @@ static unsafe class CreationContexts
             fixed (byte* holder = "ssrs2\0"u8, name = "creationGlobal\0"u8) return install(holder, name);
         }));
         var installed = Convert.ToInt32(a.Evaluate("install()"));
-        a.Script.other = b.Evaluate("globalThis");
-        a.Script.plain = b.Evaluate("({})");
+        a.Global.SetProperty("other", b.Evaluate("globalThis"));
+        a.Global.SetProperty("plain", b.Evaluate("({})"));
         // (made by a function of the other context called here: a revoked Proxy does not cross .NET)
-        a.Script.makeRevoked = b.Evaluate("callable => { const r = Proxy.revocable(callable ? () => {} : {}, {}); r.revoke(); return r.proxy; }");
+        a.Global.SetProperty("makeRevoked", b.Evaluate("callable => { const r = Proxy.revocable(callable ? () => {} : {}, {}); r.revoke(); return r.proxy; }"));
         return installed + ":" + a.Evaluate("[ssrs2.creationGlobal(plain) === other, ssrs2.creationGlobal(makeRevoked(true)) === other, " +
             "ssrs2.creationGlobal(makeRevoked(false)) === other, ssrs2.creationGlobal({}) === globalThis, String(ssrs2.creationGlobal(1))].join(':')");
     }
@@ -542,7 +549,8 @@ static class Modules
             "import t from './t.txt' with { type: 'text' }; import './plain.js' with { unknown: 'x' }; globalThis.moduleText = t;"
             + " import('./bad.js').then(() => { globalThis.moduleError = 'resolved'; }, e => { globalThis.moduleError = e.message; });"
             + " globalThis.order = ['before']; import('./side.js'); globalThis.order.push('after'); import('./dyn.js', { with: { other: 'y' } });");
-        return $"{engine.Script.moduleText}|loader saw {loader.Seen}|{engine.Script.moduleError}|{string.Join(" ", ((SSRS2.ClearScript.ScriptObject)engine.Script.order).PropertyIndices.Select(i => engine.Script.order[i]))}|{loader.Dynamic}|{loader.Attributes}";
+        var order = (SSRS2.ClearScript.ScriptObject)engine.Global.GetProperty("order");
+        return $"{engine.Global.GetProperty("moduleText")}|loader saw {loader.Seen}|{engine.Global.GetProperty("moduleError")}|{string.Join(" ", order.PropertyIndices.Select(i => order.GetProperty(i)))}|{loader.Dynamic}|{loader.Attributes}";
     }
 }
 
@@ -642,7 +650,7 @@ static class ContextLinks
         var a = runtime.CreateScriptEngine();
         var calls = 0;
         a.AddHostObject("note", new Action(() => Interlocked.Increment(ref calls)));
-        a.Script.ran = b.Script.ran;
+        a.Global.SetProperty("ran", b.Global.GetProperty("ran"));
         a.Execute("note();");
         // one function of a million (i32.const 0, drop): its compile outlasts the dispose
         a.Execute(
@@ -737,7 +745,7 @@ static unsafe class EntryContexts
         b.AddHostObject("install", installer);
         var installed = Convert.ToInt32(a.Evaluate("install()")) & Convert.ToInt32(b.Evaluate("install()"));
         b.Execute("globalThis.seen = []; globalThis.job = () => seen.push(ssrs2.entryGlobal() === globalThis);");
-        a.Script.job = b.Script.job;
+        a.Global.SetProperty("job", b.Global.GetProperty("job"));
         a.Execute("globalThis.outside = ssrs2.entryGlobal() === null; Promise.resolve().then(job); Promise.resolve().then(() => { globalThis.own = ssrs2.entryGlobal() === globalThis; });");
         return installed + ":" + a.Evaluate("String(outside)") + ":" + a.Evaluate("String(own === undefined ? 'none' : !own)") + ":" + b.Evaluate("seen.join()");
     }
@@ -1050,7 +1058,7 @@ static unsafe class StringArenas
 
         using var engine = new V8ScriptEngine();
         engine.AddHostObject("install", new Func<bool>(() => Install(arena)));
-        engine.Script.longLatin = longLatin; engine.Script.longWide = longWide;
+        engine.Global.SetProperty("longLatin", longLatin); engine.Global.SetProperty("longWide", longWide);
         var texts = (string)engine.Evaluate("""
             install(); const a = __toy.arena;
             globalThis.kept = [a.text(2), a.text(3)];
@@ -2187,7 +2195,7 @@ static unsafe class SecurityTokens
         first.AddHostObject("checkFirst", new Func<bool>(() => { fixed (char* message = "refused") return check(0, &HostCheck, message, 7) == s_first; }));
         first.AddHostObject("asked", new Func<string>(() => { var seen = s_asked.Count == 0 ? "none" : string.Join(",", s_asked.Distinct()); s_asked.Clear(); return seen; }));
         first.AddHostObject("refusals", new Func<string>(() => TokenBad(token) + " " + Token(int.MaxValue, "one")));
-        first.Script.o = second.Script.o;
+        first.Global.SetProperty("o", second.Global.GetProperty("o"));
         return (string)first.Evaluate("""
             number();
             const e = f => { try { return String(f()); } catch (x) { return x.name + ' ' + x.message; } };
@@ -2917,7 +2925,7 @@ static unsafe class PageEnvironment
         "clock 1000000000001 1000000000002 string 2.5 500000000001"
         + ":zone 1 7 300 7 Mon Jan 15 2024 07:00:00 GMT-0500 (Eastern Standard Time) 1719806400000 America/New_York 12 12"
         + ":utc 1 12 0 Mon Jan 15 2024 12:00:00 GMT+0000 (Coordinated Universal Time) UTC 0"
-        + ":locale 1 1.234,5 de-DE 1.234,50 1.234,50 Januar 1 en-US 0 1 1,234.5"
+        + ":locale 1 1.234,5 de-DE 1.234,50 1.234,50 Januar 0 de-DE 0 1 1,234.5"
         + ":random same same same same";
 
     public static string Check(string library)
@@ -2975,7 +2983,8 @@ static unsafe class PageEnvironment
                 // back to UTC, and a zone that is none
                 r.push(['utc', zone(''), noon.getHours(), noon.getTimezoneOffset(), noon.toString(),
                     new Intl.DateTimeFormat().resolvedOptions().timeZone, zone('Mars/Base')].join(' '));
-                // a default locale, a locale ICU lacks, a tag that is none, en-US again
+                // a default locale, a locale ICU lacks (refused since patches/v8/0014, the locale kept), a tag that is
+                // none, en-US again
                 const january = new Date(Date.UTC(2024, 0, 15));
                 r.push(['locale', locale('de-DE'), (1234.5).toLocaleString(), new Intl.NumberFormat().resolvedOptions().locale,
                     (1234.5).toLocaleString(undefined, { minimumFractionDigits: 2 }), (1234.5).toLocaleString(undefined, { minimumFractionDigits: 2 }),
@@ -3286,7 +3295,7 @@ static class NoInternalGlobals
             parts.Add(Convert.ToString(((Task<object>)engine.Evaluate("Promise.resolve(5)")).Result)!);
             parts.Add(engine.ExecuteCommand("var command = 6 * 7; command") + " " + engine.ExecuteCommand("({ toString() { return 'x'; } })") + " " + engine.Evaluate("typeof command"));
             engine.Execute("var holder = { f: function f() { Error.prepareStackTrace = (e, s) => s.map(c => typeof c.getFunction()).join(); const t = new Error().stack; delete Error.prepareStackTrace; return String(f.caller) + ' ' + t; } };");
-            var f = (ScriptObject)((ScriptObject)engine.Script.holder).GetProperty("f");
+            var f = (ScriptObject)((ScriptObject)engine.Global.GetProperty("holder")).GetProperty("f");
             parts.Add(Convert.ToString(f.Invoke(false)) ?? "null");
         }
         return string.Join("|", parts);
@@ -3693,7 +3702,7 @@ static class RejectedSymbols
         var seen = new List<string>();
         engine.PromiseRejectionCallback = (kind, promise, value) =>
         {
-            string text = value is ScriptObject o ? (string)engine.Script.describe(o) : value?.ToString() ?? "undefined";
+            string text = value is ScriptObject o ? (string)engine.Global.InvokeMethod("describe", o) : value?.ToString() ?? "undefined";
             seen.Add((int)kind + ":" + text);
         };
         engine.Execute("globalThis.describe = o => Object.prototype.toString.call(o) + ':' + o.description;");
@@ -4211,5 +4220,150 @@ static class LazyGlobalsBlob
             return line is null ? "child said nothing: " + errors.Result : line["lazy blob: ".Length..].Trim();
         }
         finally { empty.Delete(true); }
+    }
+}
+
+// patches/v8/0014: a page's default locale (0008's Ssrs2_SetDefaultLocale) is replaced in one step. V8's own reset emptied
+// it first, and a LocalIsolate a background thread made in that window (a concurrent compile: Sparkplug's batches,
+// Maglev, TurboFan) computed ICU's process default and wrote it over the value being set: the isolate stayed en-US though
+// the set answered 1 (14 documents in 80,000 in the engine's own loop). Four runtimes on four threads, each switching its
+// default locale between de-DE and fr-FR while new functions get hot enough for the background compilers, read the
+// locale Intl resolves after each set for 10 s: the sets, all answered 1 (true), and the reads that found another locale
+// (the released ssrs2.38 library: 16 in 100,954 sets in a minute here, about 3 in 10 s).
+static unsafe class DefaultLocales
+{
+    public const string Expected = "true 0";
+
+    public static string Check(string library)
+    {
+        var handle = NativeLibrary.Load(library);
+        if (!NativeLibrary.TryGetExport(handle, "Ssrs2_SetDefaultLocale", out var export) && !NativeLibrary.TryGetExport(handle, "_Ssrs2_SetDefaultLocale@8", out export)) return "export missing";
+        var setLocale = (delegate* unmanaged[Stdcall]<char*, int, int>)export;
+        long sets = 0, refused = 0, wrong = 0;
+        // (SSRS2_SMOKE_LOCALE_SECONDS: a longer run, by hand)
+        var stop = DateTime.UtcNow.AddSeconds(int.TryParse(Environment.GetEnvironmentVariable("SSRS2_SMOKE_LOCALE_SECONDS"), out var seconds) ? seconds : 10);
+        var threads = Enumerable.Range(0, 4).Select(t => new Thread(() =>
+        {
+            using var engine = new V8ScriptEngine();
+            engine.AddHostObject("locale", new Func<string, int>(tag =>
+            {
+                fixed (char* chars = tag) return setLocale(chars, tag.Length);
+            }));
+            for (int round = 0; DateTime.UtcNow < stop; round++)
+            {
+                var answer = (string)engine.Evaluate($$"""
+                    (() => {
+                      const tag = {{round}} % 2 ? 'fr-FR' : 'de-DE';
+                      const set = locale(tag);
+                      const read = new Intl.NumberFormat().resolvedOptions().locale;
+                      const f = new Function('n', 'let s = 0; for (let i = 0; i < n; i++) s += (i * {{round + t * 7919}}) % 13; return s;');
+                      let total = 0;
+                      for (let i = 0; i < 300; i++) total += f(40);
+                      return set + ' ' + (read === tag ? 1 : 0) + ' ' + total;
+                    })()
+                    """);
+                var parts = answer.Split(' ');
+                Interlocked.Increment(ref sets);
+                if (parts[0] != "1") Interlocked.Increment(ref refused);
+                if (parts[1] != "1") Interlocked.Increment(ref wrong);
+            }
+        })).ToList();
+        threads.ForEach(thread => thread.Start());
+        threads.ForEach(thread => thread.Join());
+        if (Environment.GetEnvironmentVariable("SSRS2_SMOKE_LOCALE_SECONDS") is not null) Console.Error.WriteLine($"default locales: {sets} sets, {refused} refused, {wrong} read another locale");
+        return $"{(sets > 0 && refused == 0 ? "true" : $"sets {sets} refused {refused}")} {wrong}";
+    }
+}
+
+// patches/clearscript/0068: WebAssembly's trap handler. Ssrs2_UseWasmTrapHandler, before the process's first isolate,
+// has the library install it as V8 starts: a memory's out-of-bounds access faults in its guard region and V8 turns the
+// fault into the trap (a RuntimeError) in place of a bounds check before each access; every other fault goes to the
+// handler that was there before, the .NET runtime's (its null references). A child process of this program asks for it
+// first (1), says whether it was installed (1 on 64-bit targets, 0 on 32-bit ones, which keep the bounds checks), then
+// runs for 3 s four engines making out-of-bounds loads of a toy module (each a RuntimeError, the memory's sums right),
+// two threads of managed null references (each a NullReferenceException) and a thread of collections: out-of-bounds
+// loads caught, wrong answers, null references caught. This process, whose isolates exist, is refused (0).
+static unsafe class WasmTrapHandlers
+{
+    public static string Expected => $"0 | 1 {(Environment.Is64BitProcess ? 1 : 0)} true 0 true";
+
+    const string ChildVariable = "SSRS2_SMOKE_WASM_TRAP_CHILD";
+
+    public static bool IsChild => Environment.GetEnvironmentVariable(ChildVariable) == "1";
+
+    static bool Exports(string library, out delegate* unmanaged[Stdcall]<int> use, out delegate* unmanaged[Stdcall]<int> installed)
+    {
+        var handle = NativeLibrary.Load(library);
+        bool Export(string name, out nint export) => NativeLibrary.TryGetExport(handle, name, out export) || NativeLibrary.TryGetExport(handle, "_" + name + "@0", out export);
+        bool found = Export("Ssrs2_UseWasmTrapHandler", out var useExport) & Export("Ssrs2_WasmTrapHandlerInstalled", out var installedExport);
+        use = (delegate* unmanaged[Stdcall]<int>)useExport;
+        installed = (delegate* unmanaged[Stdcall]<int>)installedExport;
+        return found;
+    }
+
+    public static string Check(string library)
+    {
+        if (!Exports(library, out var use, out _)) return "export missing";
+        int late = use();
+        var empty = Directory.CreateTempSubdirectory("wasm-trap-");
+        try
+        {
+            var start = new ProcessStartInfo(Environment.ProcessPath!) { RedirectStandardOutput = true, RedirectStandardError = true };
+            start.ArgumentList.Add(typeof(WasmTrapHandlers).Assembly.Location);
+            start.ArgumentList.Add(empty.FullName);
+            start.Environment[ChildVariable] = "1";
+            using var child = Process.Start(start)!;
+            var output = child.StandardOutput.ReadToEndAsync();
+            var errors = child.StandardError.ReadToEndAsync();
+            if (!child.WaitForExit(120_000)) { child.Kill(true); return "child timed out"; }
+            Children.Report("wasm trap handler", 0, child.ExitCode, errors);
+            var line = output.Result.Split('\n').FirstOrDefault(l => l.StartsWith("wasm trap handler: ", StringComparison.Ordinal));
+            return $"{late} | " + (line is null ? $"child ended with {child.ExitCode} and said nothing" : line["wasm trap handler: ".Length..].Trim());
+        }
+        finally { empty.Delete(true); }
+    }
+
+    const string Module = """
+        const bytes = new Uint8Array([0x00,0x61,0x73,0x6d,0x01,0x00,0x00,0x00, 0x01,0x06,0x01,0x60,0x01,0x7f,0x01,0x7f, 0x03,0x03,0x02,0x00,0x00,
+          0x05,0x03,0x01,0x00,0x01, 0x07,0x14,0x03,0x04,0x6c,0x6f,0x61,0x64,0x00,0x00,0x03,0x73,0x75,0x6d,0x00,0x01,0x03,0x6d,0x65,0x6d,0x02,0x00,
+          0x0a,0x35,0x02, 0x07,0x00,0x20,0x00,0x28,0x02,0x00,0x0b,
+          0x2b,0x01,0x02,0x7f,0x02,0x40,0x03,0x40,0x20,0x01,0x20,0x00,0x4f,0x0d,0x01,0x20,0x02,0x20,0x01,0x41,0xfc,0xff,0x03,0x71,0x28,0x02,0x00,0x6a,0x21,0x02,
+          0x20,0x01,0x41,0x04,0x6a,0x21,0x01,0x0c,0x00,0x0b,0x0b,0x20,0x02,0x0b]);
+        globalThis.w = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;
+        new Uint32Array(w.mem.buffer).fill(1);
+        """;
+
+    public static string Child(string library)
+    {
+        if (!Exports(library, out var use, out var installed)) return "export missing";
+        int asked = use();
+        long caught = 0, wrong = 0, nulls = 0;
+        var stop = DateTime.UtcNow.AddSeconds(3);
+        var threads = new List<Thread>();
+        for (int t = 0; t < 4; t++)
+            threads.Add(new Thread(() =>
+            {
+                using var engine = new V8ScriptEngine();
+                engine.Execute(Module);
+                while (DateTime.UtcNow < stop)
+                {
+                    var answer = (string)engine.Evaluate("(() => { let n = 0, bad = 0; for (let i = 0; i < 500; i++) { try { w.load(65536 + (i % 7) * 4096); bad++; } catch (e) { if (e instanceof WebAssembly.RuntimeError) n++; else bad++; } } return n + ',' + (bad + (w.sum(65536) === 16384 ? 0 : 1)); })()");
+                    var parts = answer.Split(',');
+                    Interlocked.Add(ref caught, long.Parse(parts[0]));
+                    Interlocked.Add(ref wrong, long.Parse(parts[1]));
+                }
+            }));
+        for (int t = 0; t < 2; t++)
+            threads.Add(new Thread(() =>
+            {
+                string? text = null;
+                while (DateTime.UtcNow < stop)
+                    for (int i = 0; i < 1000; i++)
+                        try { _ = text!.Length; } catch (NullReferenceException) { Interlocked.Increment(ref nulls); }
+            }));
+        threads.Add(new Thread(() => { while (DateTime.UtcNow < stop) { GC.Collect(); Thread.Sleep(20); } }));
+        threads.ForEach(thread => thread.Start());
+        threads.ForEach(thread => thread.Join());
+        return $"{asked} {installed()} {(caught > 0 ? "true" : "false")} {wrong} {(nulls > 0 ? "true" : "false")}";
     }
 }

@@ -1,0 +1,169 @@
+diff --git a/ClearScriptV8/V8IsolateImpl.cpp b/ClearScriptV8/V8IsolateImpl.cpp
+--- a/ClearScriptV8/V8IsolateImpl.cpp
++++ b/ClearScriptV8/V8IsolateImpl.cpp
+@@ -5,6 +5,10 @@
+ #include <cstdlib>
+ #include <atomic> // SSRS2 (0047)
+ #include "v8-external-memory-accounter.h" // SSRS2 (0018)
++#if defined(__APPLE__) || defined(__linux__)
++#include <signal.h> // SSRS2 (0068)
++#include "v8-wasm-trap-handler-posix.h"
++#endif
+ 
+ //-----------------------------------------------------------------------------
+ // V8Platform
+@@ -41,6 +45,111 @@ private:
+     v8::TracingController m_TracingController;
+ };
+ 
++//-----------------------------------------------------------------------------
++// SSRS2 (0068): WebAssembly's trap handler
++//-----------------------------------------------------------------------------
++
++// A WebAssembly memory's out-of-bounds access faults in the memory's guard region and V8 turns the fault into the trap,
++// in place of a bounds check before each access; asked by the host before the platform starts
++// (Ssrs2_UseWasmTrapHandler). On Windows V8's own vectored handler, which passes on what is not its own. On macOS and
++// Linux this library's handler for SIGSEGV and SIGBUS asks V8 first; every other fault goes to the handler that was
++// there before (a managed runtime's: its null references), or, with none, to the default action. Its state: 0 not
++// asked, 1 asked, 2 the platform started without it, 3 installed, 4 asked where V8 has none (32-bit builds).
++static std::atomic<int> s_Ssrs2WasmTrapHandlerState { 0 };
++
++#if defined(__APPLE__) || defined(__linux__)
++
++static struct sigaction s_Ssrs2PreviousSegv;
++static struct sigaction s_Ssrs2PreviousBus;
++
++static void Ssrs2WasmTrapSignal(int signal, siginfo_t* pInfo, void* pContext)
++{
++    if (v8::TryHandleWebAssemblyTrapPosix(signal, pInfo, pContext))
++    {
++        return;
++    }
++
++    struct sigaction* pPrevious = (signal == SIGBUS) ? &s_Ssrs2PreviousBus : &s_Ssrs2PreviousSegv;
++    if ((pPrevious->sa_flags & SA_SIGINFO) != 0)
++    {
++        if (pPrevious->sa_sigaction != nullptr)
++        {
++            pPrevious->sa_sigaction(signal, pInfo, pContext);
++            return;
++        }
++    }
++    else if (pPrevious->sa_handler == SIG_IGN)
++    {
++        return;
++    }
++    else if (pPrevious->sa_handler != SIG_DFL)
++    {
++        pPrevious->sa_handler(signal);
++        return;
++    }
++
++    // (no handler before ours: the default action, the faulting instruction run again on return)
++    sigaction(signal, pPrevious, nullptr);
++}
++
++static bool Ssrs2InstallWasmTrapHandler()
++{
++    if (!v8::V8::EnableWebAssemblyTrapHandler(false))
++    {
++        return false;
++    }
++
++    struct sigaction action = {};
++    action.sa_sigaction = Ssrs2WasmTrapSignal;
++    action.sa_flags = SA_SIGINFO | SA_ONSTACK;
++    sigemptyset(&action.sa_mask);
++    sigaction(SIGSEGV, &action, &s_Ssrs2PreviousSegv);
++    sigaction(SIGBUS, &action, &s_Ssrs2PreviousBus);
++    return true;
++}
++
++#else
++
++static bool Ssrs2InstallWasmTrapHandler()
++{
++    return v8::V8::EnableWebAssemblyTrapHandler(true);
++}
++
++#endif
++
++// 1 when the handler will be installed as the platform starts (or is); 0 when the platform started without it.
++int Ssrs2UseWasmTrapHandler()
++{
++    auto state = 0;
++    if (s_Ssrs2WasmTrapHandlerState.compare_exchange_strong(state, 1))
++    {
++        return 1;
++    }
++
++    return ((state == 1) || (state == 3)) ? 1 : 0;
++}
++
++// 1 when the handler is installed.
++int Ssrs2WasmTrapHandlerInstalled()
++{
++    return (s_Ssrs2WasmTrapHandlerState.load() == 3) ? 1 : 0;
++}
++
++// At the platform's start, before V8 initializes: the handler installed when asked.
++static void Ssrs2StartWasmTrapHandler()
++{
++    auto state = 0;
++    if (s_Ssrs2WasmTrapHandlerState.compare_exchange_strong(state, 2))
++    {
++        return;
++    }
++
++    if (state == 1)
++    {
++        s_Ssrs2WasmTrapHandlerState.store(Ssrs2InstallWasmTrapHandler() ? 3 : 4);
++    }
++}
++
+ //-----------------------------------------------------------------------------
+ 
+ V8Platform& V8Platform::GetInstance()
+@@ -157,6 +266,7 @@ void V8Platform::EnsureInitialized()
+             v8::V8::SetFlagsFromString(flagsString.c_str(), flagsString.length());
+         }
+ 
++        Ssrs2StartWasmTrapHandler(); // SSRS2 (0068)
+         ASSERT_EVAL(v8::V8::Initialize());
+     });
+ }
+diff --git a/ClearScriptV8/V8SplitProxyNative.cpp b/ClearScriptV8/V8SplitProxyNative.cpp
+--- a/ClearScriptV8/V8SplitProxyNative.cpp
++++ b/ClearScriptV8/V8SplitProxyNative.cpp
+@@ -2555,6 +2555,24 @@ NATIVE_ENTRY_POINT(int) Ssrs2_ClearKeptObjects() noexcept
+     return 1;
+ }
+ 
++// SSRS2 (0068): WebAssembly's trap handler (V8IsolateImpl.cpp): a memory's out-of-bounds accesses caught as faults in
++// its guard region, in place of a bounds check before each. To call before the first isolate: 1 when the handler will be
++// installed as V8 starts, 0 when V8 has started without it. Ssrs2_WasmTrapHandlerInstalled answers 1 once it is (not
++// where V8 has no trap handler: 32-bit builds keep the bounds checks). A memory then reserves its whole guard region
++// (8 GB of address space, not 4).
++int Ssrs2UseWasmTrapHandler();
++int Ssrs2WasmTrapHandlerInstalled();
++
++NATIVE_ENTRY_POINT(int) Ssrs2_UseWasmTrapHandler() noexcept
++{
++    return Ssrs2UseWasmTrapHandler();
++}
++
++NATIVE_ENTRY_POINT(int) Ssrs2_WasmTrapHandlerInstalled() noexcept
++{
++    return Ssrs2WasmTrapHandlerInstalled();
++}
++
+ // The context an object was created in, a revoked Proxy's too (WebIDL's realm of a callback the host calls, whose
+ // exceptions are that realm's: a script cannot ask a revoked Proxy anything, its every operation throwing). The function
+ // made, global[holder][name], answers the creation context's global object, undefined for a primitive or an object of no
+@@ -7800,4 +7818,6 @@ NATIVE_ENTRY_POINT(int32_t) Ssrs2_AddGlobalGetter(int32_t context, int32_t objec
+ #pragma comment(linker, "/EXPORT:Ssrs2_InstallLazyGlobals=_Ssrs2_InstallLazyGlobals@8")
+ #pragma comment(linker, "/EXPORT:Ssrs2_ClearKeptObjects=_Ssrs2_ClearKeptObjects@0")
+ #pragma comment(linker, "/EXPORT:Ssrs2_SetImportLoadLater=_Ssrs2_SetImportLoadLater@8")
++#pragma comment(linker, "/EXPORT:Ssrs2_UseWasmTrapHandler=_Ssrs2_UseWasmTrapHandler@0")
++#pragma comment(linker, "/EXPORT:Ssrs2_WasmTrapHandlerInstalled=_Ssrs2_WasmTrapHandlerInstalled@0")
+ #endif
