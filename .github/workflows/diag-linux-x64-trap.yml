@@ -2,8 +2,8 @@
 # error stream empty): the smoke program's trap handler child run on that run's own linux-x64 library and managed
 # assemblies (artifacts, no build), (1) as the release ran it, with core dumps on: the crash's backtrace, registers and
 # instructions from the core; (2) under gdb stopping at each SIGSEGV (passed on to the process): where each fault came
-# from, the wasm traps and .NET's null references, up to the last; (3) with V8's own handler path off
-# (--no-wasm-trap-handler), to tell whether the kill needs a wasm trap.
+# from, the wasm traps and .NET's null references, up to the last; (3)
+# with only the null references and with only the out-of-bounds loads, to tell which fault kills it.
 # Minutes of CI; publishes nothing. Pushed on a try/ branch (a workflow that is not on the default branch is not offered
 # for dispatch); dispatchable once on main.
 name: Diagnose Linux x64 trap handler
@@ -44,7 +44,7 @@ jobs:
           cp lib/SSRS2.ClearScriptV8.* app/
           ls -la app/SSRS2.ClearScriptV8.* lib
           mkdir -p empty out
-          sudo apt-get install -y -q gdb > /dev/null || true
+          sudo apt-get update -q > /dev/null && sudo apt-get install -y -q gdb > /dev/null; gdb --version | head -1
       # (1) as the release's test ran the child: the core's backtrace
       - name: The child as released, with a core
         run: |
@@ -67,12 +67,13 @@ jobs:
           for i in $(seq 1 60); do args+=(-ex 'bt 10' -ex 'p/x $pc' -ex 'p $_siginfo._sifields._sigfault.si_addr' -ex continue); done
           SSRS2_SMOKE_WASM_TRAP_CHILD=1 timeout 600 gdb "${args[@]}" --args "$(command -v dotnet)" app/Smoke.dll empty > out/gdb.txt 2>&1
           echo "exit $?"; head -c 400000 out/gdb.txt
-      # (3) V8's trap handler path off: the bounds checks back, the library's signal handler still installed
-      - name: The child with V8's trap handler off
+      # (3) and (4): the null references alone (no out-of-bounds load), the out-of-bounds loads alone (no null reference)
+      - name: The child with one kind of fault each
         run: |
           set +e
-          SSRS2_V8_FLAGS=--no-wasm-trap-handler SSRS2_SMOKE_WASM_TRAP_CHILD=1 dotnet app/Smoke.dll empty > out/run3.txt 2>&1; echo "exit $?" >> out/run3.txt
-          cat out/run3.txt
+          SSRS2_SMOKE_TRAP_NO_OOB=1 SSRS2_SMOKE_WASM_TRAP_CHILD=1 dotnet app/Smoke.dll empty > out/run3-nulls-only.txt 2>&1; echo "exit $?" >> out/run3-nulls-only.txt
+          SSRS2_SMOKE_TRAP_NO_NULLS=1 SSRS2_SMOKE_WASM_TRAP_CHILD=1 dotnet app/Smoke.dll empty > out/run4-oob-only.txt 2>&1; echo "exit $?" >> out/run4-oob-only.txt
+          tail -5 out/run3-nulls-only.txt out/run4-oob-only.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

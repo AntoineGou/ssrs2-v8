@@ -4347,13 +4347,16 @@ static unsafe class WasmTrapHandlers
                 engine.Execute(Module);
                 while (DateTime.UtcNow < stop)
                 {
-                    var answer = (string)engine.Evaluate("(() => { let n = 0, bad = 0; for (let i = 0; i < 500; i++) { try { w.load(65536 + (i % 7) * 4096); bad++; } catch (e) { if (e instanceof WebAssembly.RuntimeError) n++; else bad++; } } return n + ',' + (bad + (w.sum(65536) === 16384 ? 0 : 1)); })()");
+                    var answer = (string)engine.Evaluate(Environment.GetEnvironmentVariable("SSRS2_SMOKE_TRAP_NO_OOB") == "1" ? "(() => (w.sum(65536) === 16384 ? 0 : 1) + ',0')()" : "(() => { let n = 0, bad = 0; for (let i = 0; i < 500; i++) { try { w.load(65536 + (i % 7) * 4096); bad++; } catch (e) { if (e instanceof WebAssembly.RuntimeError) n++; else bad++; } } return n + ',' + (bad + (w.sum(65536) === 16384 ? 0 : 1)); })()");
                     var parts = answer.Split(',');
                     Interlocked.Add(ref caught, long.Parse(parts[0]));
                     Interlocked.Add(ref wrong, long.Parse(parts[1]));
                 }
             }));
-        for (int t = 0; t < 2; t++)
+        // (diagnosis only: SSRS2_SMOKE_TRAP_NO_NULLS=1 leaves the null references out, SSRS2_SMOKE_TRAP_NO_OOB=1 the
+        // out-of-bounds loads)
+        bool noNulls = Environment.GetEnvironmentVariable("SSRS2_SMOKE_TRAP_NO_NULLS") == "1";
+        for (int t = 0; t < (noNulls ? 0 : 2); t++)
             threads.Add(new Thread(() =>
             {
                 string? text = null;
