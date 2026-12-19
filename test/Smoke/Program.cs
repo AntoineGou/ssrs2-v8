@@ -4338,7 +4338,12 @@ static unsafe class WasmTrapHandlers
         if (!Exports(library, out var use, out var installed)) return "export missing";
         int asked = use();
         long caught = 0, wrong = 0, nulls = 0;
-        var stop = DateTime.UtcNow.AddSeconds(3);
+        // (diagnosis only: SSRS2_SMOKE_TRAP_SECONDS the run's length, 3 by default; SSRS2_SMOKE_TRAP_GC_MS the pause between
+        // the forced collections, 20 by default, 0 none; SSRS2_SMOKE_TRAP_COUNTS=1 the counts after the line)
+        int seconds = int.TryParse(Environment.GetEnvironmentVariable("SSRS2_SMOKE_TRAP_SECONDS"), out var s) ? s : 3;
+        int gcMs = int.TryParse(Environment.GetEnvironmentVariable("SSRS2_SMOKE_TRAP_GC_MS"), out var g) ? g : 20;
+        long collections = 0;
+        var stop = DateTime.UtcNow.AddSeconds(seconds);
         var threads = new List<Thread>();
         for (int t = 0; t < 4; t++)
             threads.Add(new Thread(() =>
@@ -4364,9 +4369,10 @@ static unsafe class WasmTrapHandlers
                     for (int i = 0; i < 1000; i++)
                         try { _ = text!.Length; } catch (NullReferenceException) { Interlocked.Increment(ref nulls); }
             }));
-        threads.Add(new Thread(() => { while (DateTime.UtcNow < stop) { GC.Collect(); Thread.Sleep(20); } }));
+        threads.Add(new Thread(() => { while (DateTime.UtcNow < stop) { GC.Collect(); collections++; if (gcMs > 0) Thread.Sleep(gcMs); } }));
         threads.ForEach(thread => thread.Start());
         threads.ForEach(thread => thread.Join());
-        return $"{asked} {installed()} {(caught > 0 ? "true" : "false")} {wrong} {(nulls > 0 ? "true" : "false")}";
+        var line = $"{asked} {installed()} {(caught > 0 ? "true" : "false")} {wrong} {(nulls > 0 ? "true" : "false")}";
+        return Environment.GetEnvironmentVariable("SSRS2_SMOKE_TRAP_COUNTS") == "1" ? $"{line} | {seconds} s: traps caught {caught}, wrong {wrong}, null references {nulls}, collections {collections}" : line;
     }
 }
