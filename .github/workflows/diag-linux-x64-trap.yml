@@ -1,0 +1,81 @@
+# Why ssrs2.39's WebAssembly trap handler child died on Linux x64 (release run 50363552273, Test linux-x64: exit 139, its
+# error stream empty): the smoke program's trap handler child run on that run's own linux-x64 library and managed
+# assemblies (artifacts, no build), (1) as the release ran it, with core dumps on: the crash's backtrace, registers and
+# instructions from the core; (2) under gdb stopping at each SIGSEGV (passed on to the process): where each fault came
+# from, the wasm traps and .NET's null references, up to the last; (3) with V8's own handler path off
+# (--no-wasm-trap-handler), to tell whether the kill needs a wasm trap.
+# Minutes of CI; publishes nothing. Pushed on a try/ branch (a workflow that is not on the default branch is not offered
+# for dispatch); dispatchable once on main.
+name: Diagnose Linux x64 trap handler
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['try/**']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-x64
+          path: lib
+          run-id: 50363552273
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: clearscript-managed
+          path: managed
+          run-id: 50363552273
+          github-token: ${{ github.token }}
+      - name: Build the smoke program
+        run: |
+          dotnet publish test/Smoke -c Release -o app "-p:ClearScriptManaged=${{ github.workspace }}/managed/lib/net8.0"
+          cp lib/SSRS2.ClearScriptV8.* app/
+          ls -la app/SSRS2.ClearScriptV8.* lib
+          mkdir -p empty out
+          sudo apt-get install -y -q gdb > /dev/null || true
+      # (1) as the release's test ran the child: the core's backtrace
+      - name: The child as released, with a core
+        run: |
+          sudo sysctl -w kernel.core_pattern="$PWD/out/core.%p"
+          ulimit -c unlimited
+          set +e
+          SSRS2_SMOKE_WASM_TRAP_CHILD=1 dotnet app/Smoke.dll empty > out/run1.txt 2>&1; echo "exit $?" >> out/run1.txt
+          cat out/run1.txt
+          for c in out/core.*; do
+            [ -f "$c" ] || continue
+            gdb -batch -q -ex 'set pagination off' -ex 'info sharedlibrary' -ex 'bt 30' -ex 'info registers' -ex 'x/12i $pc-24' \
+              -ex 'thread apply all bt 8' "$(command -v dotnet)" "$c" > "$c.txt" 2>&1
+            head -c 200000 "$c.txt"
+          done
+      # (2) under gdb: every SIGSEGV and SIGBUS stopped at (and passed on), its backtrace and pc, up to 60
+      - name: Each fault under gdb
+        run: |
+          set +e
+          args=(-batch -q -ex 'set pagination off' -ex 'set print thread-events off' -ex 'handle SIGSEGV stop print pass' -ex 'handle SIGBUS stop print pass' -ex 'handle SIGUSR1 SIGUSR2 SIG34 SIG35 SIG36 nostop noprint pass' -ex run)
+          for i in $(seq 1 60); do args+=(-ex 'bt 10' -ex 'p/x $pc' -ex 'p $_siginfo._sifields._sigfault.si_addr' -ex continue); done
+          SSRS2_SMOKE_WASM_TRAP_CHILD=1 timeout 600 gdb "${args[@]}" --args "$(command -v dotnet)" app/Smoke.dll empty > out/gdb.txt 2>&1
+          echo "exit $?"; head -c 400000 out/gdb.txt
+      # (3) V8's trap handler path off: the bounds checks back, the library's signal handler still installed
+      - name: The child with V8's trap handler off
+        run: |
+          set +e
+          SSRS2_V8_FLAGS=--no-wasm-trap-handler SSRS2_SMOKE_WASM_TRAP_CHILD=1 dotnet app/Smoke.dll empty > out/run3.txt 2>&1; echo "exit $?" >> out/run3.txt
+          cat out/run3.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diag-linux-x64-trap
+          path: |
+            out/*.txt
