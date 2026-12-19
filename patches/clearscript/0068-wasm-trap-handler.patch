@@ -12,7 +12,7 @@ diff --git a/ClearScriptV8/V8IsolateImpl.cpp b/ClearScriptV8/V8IsolateImpl.cpp
  
  //-----------------------------------------------------------------------------
  // V8Platform
-@@ -41,6 +45,118 @@ private:
+@@ -41,6 +45,128 @@ private:
      v8::TracingController m_TracingController;
  };
  
@@ -25,8 +25,7 @@ diff --git a/ClearScriptV8/V8IsolateImpl.cpp b/ClearScriptV8/V8IsolateImpl.cpp
 +// (Ssrs2_UseWasmTrapHandler). On Windows V8's own vectored handler, which passes on what is not its own. On macOS and
 +// Linux this library's handler for SIGSEGV and SIGBUS asks V8 first; every other fault goes to the handler that was
 +// there before (a managed runtime's: its null references), or, with none, to the default action. Its state: 0 not
-+// asked, 1 asked, 2 the platform started without it, 3 installed, 4 asked where it is not installed (32-bit builds,
-+// where V8 has none, and Linux x64).
++// asked, 1 asked, 2 the platform started without it, 3 installed, 4 asked where V8 has none (32-bit builds).
 +static std::atomic<int> s_Ssrs2WasmTrapHandlerState { 0 };
 +
 +#if defined(__APPLE__) || defined(__linux__)
@@ -34,7 +33,7 @@ diff --git a/ClearScriptV8/V8IsolateImpl.cpp b/ClearScriptV8/V8IsolateImpl.cpp
 +static struct sigaction s_Ssrs2PreviousSegv;
 +static struct sigaction s_Ssrs2PreviousBus;
 +
-+[[maybe_unused]] static void Ssrs2WasmTrapSignal(int signal, siginfo_t* pInfo, void* pContext)
++static void Ssrs2WasmTrapSignal(int signal, siginfo_t* pInfo, void* pContext)
 +{
 +    if (v8::TryHandleWebAssemblyTrapPosix(signal, pInfo, pContext))
 +    {
@@ -66,24 +65,35 @@ diff --git a/ClearScriptV8/V8IsolateImpl.cpp b/ClearScriptV8/V8IsolateImpl.cpp
 +
 +static bool Ssrs2InstallWasmTrapHandler()
 +{
-+#if defined(__linux__) && defined(__x86_64__)
-+    // (not on Linux x64: there the smoke check's child, out-of-bounds loads beside managed null references, died of a
-+    // SIGSEGV no handler took, a cause not found without that platform at hand; its memories keep their bounds checks)
-+    return false;
-+#else
 +    if (!v8::V8::EnableWebAssemblyTrapHandler(false))
 +    {
 +        return false;
 +    }
 +
++    // The handlers there before run inside ours with the signals they block: .NET's on Linux blocks the signal that
++    // suspends a thread for its collector while it handles a fault (a null reference) and restores the thread's
++    // context; with ours blocking nothing, a collection's suspension reached a thread in that restore and the process
++    // died (the smoke check's child on Linux x64, release run 50363552273; macOS suspends threads without a signal).
++    struct sigaction previousSegv = {};
++    struct sigaction previousBus = {};
++    sigaction(SIGSEGV, nullptr, &previousSegv);
++    sigaction(SIGBUS, nullptr, &previousBus);
++
 +    struct sigaction action = {};
 +    action.sa_sigaction = Ssrs2WasmTrapSignal;
 +    action.sa_flags = SA_SIGINFO | SA_ONSTACK;
 +    sigemptyset(&action.sa_mask);
++    for (int signal = 1; signal < NSIG; signal++)
++    {
++        if ((sigismember(&previousSegv.sa_mask, signal) == 1) || (sigismember(&previousBus.sa_mask, signal) == 1))
++        {
++            sigaddset(&action.sa_mask, signal);
++        }
++    }
++
 +    sigaction(SIGSEGV, &action, &s_Ssrs2PreviousSegv);
 +    sigaction(SIGBUS, &action, &s_Ssrs2PreviousBus);
 +    return true;
-+#endif
 +}
 +
 +#else
@@ -131,7 +141,7 @@ diff --git a/ClearScriptV8/V8IsolateImpl.cpp b/ClearScriptV8/V8IsolateImpl.cpp
  //-----------------------------------------------------------------------------
  
  V8Platform& V8Platform::GetInstance()
-@@ -157,6 +273,7 @@ void V8Platform::EnsureInitialized()
+@@ -157,6 +283,7 @@ void V8Platform::EnsureInitialized()
              v8::V8::SetFlagsFromString(flagsString.c_str(), flagsString.length());
          }
  
@@ -149,8 +159,8 @@ diff --git a/ClearScriptV8/V8SplitProxyNative.cpp b/ClearScriptV8/V8SplitProxyNa
 +// SSRS2 (0068): WebAssembly's trap handler (V8IsolateImpl.cpp): a memory's out-of-bounds accesses caught as faults in
 +// its guard region, in place of a bounds check before each. To call before the first isolate: 1 when the handler will be
 +// installed as V8 starts, 0 when V8 has started without it. Ssrs2_WasmTrapHandlerInstalled answers 1 once it is (not
-+// on 32-bit builds, where V8 has no trap handler, nor on Linux x64: their memories keep the bounds checks). A memory
-+// then reserves its whole guard region (8 GB of address space, not 4).
++// on 32-bit builds, where V8 has no trap handler: their memories keep the bounds checks). A memory then reserves its
++// whole guard region (8 GB of address space, not 4).
 +int Ssrs2UseWasmTrapHandler();
 +int Ssrs2WasmTrapHandlerInstalled();
 +

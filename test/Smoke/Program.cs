@@ -4279,8 +4279,8 @@ static unsafe class DefaultLocales
 // has the library install it as V8 starts: a memory's out-of-bounds access faults in its guard region and V8 turns the
 // fault into the trap (a RuntimeError) in place of a bounds check before each access; every other fault goes to the
 // handler that was there before, the .NET runtime's (its null references). A child process of this program asks for it
-// first (1), says whether it was installed (1 on 64-bit targets but Linux x64, 0 on those and on 32-bit ones, which
-// keep the bounds checks), then runs for 3 s four engines making out-of-bounds loads of a toy module (each a
+// first (1), says whether it was installed (1 on 64-bit targets, 0 on 32-bit ones, which keep the bounds checks), then
+// runs for 3 s four engines making out-of-bounds loads of a toy module (each a
 // RuntimeError, the memory's sums right), two threads of managed null references (each a NullReferenceException) and a
 // thread of collections: out-of-bounds loads caught, wrong answers, null references caught. Under emulation
 // (SSRS2_SMOKE_EMULATED=1, the QEMU job) the run is left out: QEMU's user mode stopped on its own assertion there
@@ -4290,8 +4290,8 @@ static unsafe class WasmTrapHandlers
 {
     public static string Expected => Emulated ? $"0 | 1 {Installs} emulated" : $"0 | 1 {Installs} true 0 true";
 
-    // (where the library installs it: 64-bit targets but Linux x64)
-    static int Installs => Environment.Is64BitProcess && !(OperatingSystem.IsLinux() && RuntimeInformation.ProcessArchitecture == Architecture.X64) ? 1 : 0;
+    // (where the library installs it: 64-bit targets)
+    static int Installs => Environment.Is64BitProcess ? 1 : 0;
 
     static bool Emulated => Environment.GetEnvironmentVariable("SSRS2_SMOKE_EMULATED") == "1";
 
