@@ -59,14 +59,40 @@ jobs:
               -ex 'thread apply all bt 8' "$(command -v dotnet)" "$c" > "$c.txt" 2>&1
             head -c 200000 "$c.txt"
           done
-      # (2) under gdb: every SIGSEGV and SIGBUS stopped at (and passed on), its backtrace and pc, up to 60
-      - name: Each fault under gdb
+      # (2) under gdb: the faults that are no null reference (si_addr not 8: the wasm traps and anything else), each
+      # stopped at and passed on, its backtrace, pc, address and the next instructions, up to 40; libcoreclr's symbols
+      # fetched by dotnet-symbol so that .NET's handler frames are named
+      - name: Each fault but the null references, under gdb, with .NET's symbols
         run: |
           set +e
-          args=(-batch -q -ex 'set pagination off' -ex 'set print thread-events off' -ex 'handle SIGSEGV stop print pass' -ex 'handle SIGBUS stop print pass' -ex 'handle SIGUSR1 SIGUSR2 SIG34 SIG35 SIG36 nostop noprint pass' -ex run)
-          for i in $(seq 1 60); do args+=(-ex 'bt 10' -ex 'p/x $pc' -ex 'p $_siginfo._sifields._sigfault.si_addr' -ex continue); done
-          SSRS2_SMOKE_WASM_TRAP_CHILD=1 timeout 600 gdb "${args[@]}" --args "$(command -v dotnet)" app/Smoke.dll empty > out/gdb.txt 2>&1
-          echo "exit $?"; head -c 400000 out/gdb.txt
+          dotnet tool install -g dotnet-symbol > /dev/null 2>&1; export PATH="$PATH:$HOME/.dotnet/tools"
+          rt=$(dotnet --list-runtimes | grep 'NETCore.App 8' | tail -1); coreclr="$(echo "$rt" | sed 's/.*\[//; s/\]//')/$(echo "$rt" | cut -d' ' -f2)/libcoreclr.so"
+          echo "coreclr: $coreclr"; mkdir -p syms; dotnet-symbol --symbols -o syms "$coreclr" > /dev/null 2>&1; ls syms | head
+          cat > gdbcmds <<'G'
+          set pagination off
+          set print thread-events off
+          set debug-file-directory syms
+          handle SIGSEGV nostop noprint pass
+          handle SIGBUS nostop noprint pass
+          handle SIGUSR1 SIGUSR2 SIG34 SIG35 SIG36 nostop noprint pass
+          catch signal SIGSEGV SIGBUS
+          condition 1 $_siginfo._sifields._sigfault.si_addr != 8
+          commands 1
+          bt 16
+          p/x $pc
+          p $_siginfo._sifields._sigfault.si_addr
+          x/3i $pc
+          continue
+          end
+          run
+          bt 30
+          info registers rip rsp rdi
+          G
+          sed -i 's/^          //' gdbcmds
+          SSRS2_SMOKE_WASM_TRAP_CHILD=1 timeout 600 gdb -batch -q -x gdbcmds --args "$(command -v dotnet)" app/Smoke.dll empty > out/gdb.txt 2>&1
+          echo "exit $?"; grep -c "Catchpoint 1" out/gdb.txt; head -c 300000 out/gdb.txt
+          # (the core again, with the symbols)
+          for c in out/core.*; do [ -f "$c" ] || continue; gdb -batch -q -ex "set debug-file-directory syms" -ex 'bt 30' -ex 'x/12i $pc-24' "$(command -v dotnet)" "$c" > "$c.sym.txt" 2>&1; head -c 50000 "$c.sym.txt"; done
       # (3) and (4): the null references alone (no out-of-bounds load), the out-of-bounds loads alone (no null reference)
       - name: The child with one kind of fault each
         run: |
