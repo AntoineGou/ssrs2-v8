@@ -1,0 +1,169 @@
+diff --git a/src/compiler/turboshaft/graph.h b/src/compiler/turboshaft/graph.h
+--- a/src/compiler/turboshaft/graph.h
++++ b/src/compiler/turboshaft/graph.h
+@@ -610,7 +610,8 @@ class Graph {
+ #ifdef DEBUG
+         block_type_refinement_(graph_zone),
+ #endif
+-        stack_checks_to_remove_(graph_zone) {
++        stack_checks_to_remove_(graph_zone),
++        loop_stack_checks_to_remove_(graph_zone) {
+   }
+ 
+   // Reset the graph to recycle its memory.
+@@ -1114,6 +1115,7 @@ class Graph {
+     // Reseting phase-specific fields.
+     loop_unrolling_analyzer_ = nullptr;
+     stack_checks_to_remove_.clear();
++    loop_stack_checks_to_remove_.clear();
+   }
+ 
+ #ifdef DEBUG
+@@ -1146,13 +1148,23 @@ class Graph {
+   }
+ #endif
+ 
+-  void clear_stack_checks_to_remove() { stack_checks_to_remove_.clear(); }
++  void clear_stack_checks_to_remove() {
++    stack_checks_to_remove_.clear();
++    loop_stack_checks_to_remove_.clear();
++  }
+   ZoneAbslFlatHashSet<uint32_t>& stack_checks_to_remove() {
+     return stack_checks_to_remove_;
+   }
+   const ZoneAbslFlatHashSet<uint32_t>& stack_checks_to_remove() const {
+     return stack_checks_to_remove_;
+   }
++  // SSRS2 v8 0015: the stack checks of those loops, by their own OpIndex.
++  ZoneAbslFlatHashSet<uint32_t>& loop_stack_checks_to_remove() {
++    return loop_stack_checks_to_remove_;
++  }
++  const ZoneAbslFlatHashSet<uint32_t>& loop_stack_checks_to_remove() const {
++    return loop_stack_checks_to_remove_;
++  }
+ 
+ #ifdef DEBUG
+   void set_broker(JSHeapBroker* broker) { broker_ = broker; }
+@@ -1287,6 +1299,7 @@ class Graph {
+   // {stack_checks_to_remove_} should never contain more than a handful of
+   // items, and thus shouldn't waste too much memory.
+   ZoneAbslFlatHashSet<uint32_t> stack_checks_to_remove_;
++  ZoneAbslFlatHashSet<uint32_t> loop_stack_checks_to_remove_;
+ };
+ 
+ V8_INLINE OperationStorageSlot* AllocateOpStorage(Graph* graph,
+diff --git a/src/compiler/turboshaft/loop-unrolling-reducer.cc b/src/compiler/turboshaft/loop-unrolling-reducer.cc
+--- a/src/compiler/turboshaft/loop-unrolling-reducer.cc
++++ b/src/compiler/turboshaft/loop-unrolling-reducer.cc
+@@ -38,8 +38,28 @@ void LoopUnrollingAnalyzer::DetectUnrollableLoops() {
+       can_unroll_at_least_one_loop_ = true;
+     }
+ 
+-    if (iter_count.IsSmallerThan(kMaxIterForStackCheckRemoval)) {
++    // SSRS2 v8 0015: the stack checks to leave out are the loop's own, noted one by
++    // one. Not every loop has one (those made by the compiler's lowerings do
++    // not), so the first check after a loop's header may be another loop's. A
++    // loop with inner loops keeps its check.
++    if (!info.has_inner_loops &&
++        iter_count.IsSmallerThan(kMaxIterForStackCheckRemoval)) {
+       stack_checks_to_remove_.insert(start->index().id());
++      for (const Block* block : loop_finder_.GetLoopBody(start)) {
++        for (const Operation& op : input_graph_->operations(*block)) {
++          const JSStackCheckOp* check = op.TryCast<JSStackCheckOp>();
++          bool is_loop_check =
++              check != nullptr && check->kind == JSStackCheckOp::Kind::kLoop;
++#if V8_ENABLE_WEBASSEMBLY
++          const WasmStackCheckOp* wasm = op.TryCast<WasmStackCheckOp>();
++          is_loop_check |=
++              wasm != nullptr && wasm->kind == WasmStackCheckOp::Kind::kLoop;
++#endif
++          if (is_loop_check) {
++            loop_stack_checks_to_remove_.insert(input_graph_->Index(op).id());
++          }
++        }
++      }
+     }
+   }
+ }
+diff --git a/src/compiler/turboshaft/loop-unrolling-reducer.h b/src/compiler/turboshaft/loop-unrolling-reducer.h
+--- a/src/compiler/turboshaft/loop-unrolling-reducer.h
++++ b/src/compiler/turboshaft/loop-unrolling-reducer.h
+@@ -189,7 +189,9 @@ class V8_EXPORT_PRIVATE LoopUnrollingAnalyzer {
+         loop_iteration_count_(phase_zone),
+         canonical_loop_matcher_(matcher_),
+         is_wasm_(is_wasm),
+-        stack_checks_to_remove_(input_graph->stack_checks_to_remove()) {
++        stack_checks_to_remove_(input_graph->stack_checks_to_remove()),
++        loop_stack_checks_to_remove_(
++            input_graph->loop_stack_checks_to_remove()) {
+     DetectUnrollableLoops();
+   }
+ 
+@@ -302,6 +304,7 @@ class V8_EXPORT_PRIVATE LoopUnrollingAnalyzer {
+   bool can_unroll_at_least_one_loop_ = false;
+ 
+   ZoneAbslFlatHashSet<uint32_t>& stack_checks_to_remove_;
++  ZoneAbslFlatHashSet<uint32_t>& loop_stack_checks_to_remove_;
+ };
+ 
+ template <class Next>
+@@ -312,53 +315,25 @@ class LoopStackCheckElisionReducer : public Next {
+  public:
+   TURBOSHAFT_REDUCER_BOILERPLATE(LoopStackCheckElision)
+ 
+-  void Bind(Block* new_block) {
+-    Next::Bind(new_block);
+-    if (!remove_stack_checks_) return;
+-
+-    if (new_block->IsLoop()) {
+-      const Block* origin = new_block->OriginForBlockEnd();
+-      if (origin) {
+-        if (stack_checks_to_remove_.contains(origin->index().id())) {
+-          skip_next_stack_check_ = true;
+-        }
+-      }
+-    }
+-  }
+-
++  // SSRS2 v8 0015: the checks to leave out were noted one by one, by
++  // LoopUnrollingAnalyzer::DetectUnrollableLoops.
+   V<None> REDUCE_INPUT_GRAPH(JSStackCheck)(V<None> ig_idx,
+                                            const JSStackCheckOp& stack_check) {
+-    if (skip_next_stack_check_ &&
+-        stack_check.kind == JSStackCheckOp::Kind::kLoop) {
+-      skip_next_stack_check_ = false;
+-      return {};
+-    }
++    if (loop_stack_checks_to_remove_.contains(ig_idx.id())) return {};
+     return Next::ReduceInputGraphJSStackCheck(ig_idx, stack_check);
+   }
+ 
+ #if V8_ENABLE_WEBASSEMBLY
+   V<None> REDUCE_INPUT_GRAPH(WasmStackCheck)(
+       V<Any> ig_idx, const WasmStackCheckOp& stack_check) {
+-    if (skip_next_stack_check_ &&
+-        stack_check.kind == WasmStackCheckOp::Kind::kLoop) {
+-      skip_next_stack_check_ = false;
+-      return V<None>::Invalid();
+-    }
++    if (loop_stack_checks_to_remove_.contains(ig_idx.id())) return {};
+     return Next::ReduceInputGraphWasmStackCheck(ig_idx, stack_check);
+   }
+ #endif
+ 
+  private:
+-  bool skip_next_stack_check_ = false;
+-
+-  // The analysis should have ran before the CopyingPhase starts, and stored in
+-  // `PipelineData::Get().stack_checks_to_remove()` the loops whose stack checks
+-  // should be removed.
+-  const ZoneAbslFlatHashSet<uint32_t>& stack_checks_to_remove_ =
+-      __ input_graph().stack_checks_to_remove();
+-  bool remove_stack_checks_ = !stack_checks_to_remove_.empty();
+-
+-  JSHeapBroker* broker_ = __ data() -> broker();
++  const ZoneAbslFlatHashSet<uint32_t>& loop_stack_checks_to_remove_ =
++      __ input_graph().loop_stack_checks_to_remove();
+ };
+ 
+ template <class Next>

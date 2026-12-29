@@ -132,7 +132,11 @@ a lock and never empty in between (concurrent optimization stopped first, the ca
 code thrown away as before), a background thread copies it under the same lock, and a computation of ICU's default
 never replaces a value set meanwhile. A tag ICU has no locale for is refused (false) where it gave en-US silently.
 `test/Smoke` switches four runtimes between two locales while new functions get hot enough for the background
-compilers, reading the locale Intl resolves after each set. SSRS2's own changes (`0002`):
+compilers, reading the locale Intl resolves after each set. Then `0015-own-loop-stack-checks.patch`: Turboshaft leaves
+out the stack check of a loop it knows to be short, found as the first check after the loop's header; a loop made by the
+compiler itself has no check, and the one left out was then the next loop's. The checks left out are now the loop's own,
+noted one by one when its iterations are counted, and a loop with inner loops keeps its check. `test/Smoke` interrupts
+five optimized scripts. SSRS2's own changes (`0002`):
 
 - Local time is UTC once the embedder gives V8 its ICU data (a server prints in UTC), and a date's fields are worked out
   without a time zone.

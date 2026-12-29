@@ -173,6 +173,8 @@ var locales = DefaultLocales.Check(Directory.GetFiles(AppContext.BaseDirectory, 
 Console.WriteLine($"default locale beside background compiles: {locales}");
 var trapHandler = WasmTrapHandlers.Check(Directory.GetFiles(AppContext.BaseDirectory, "SSRS2.ClearScriptV8.*").First());
 Console.WriteLine($"wasm trap handler: {trapHandler}");
+var interrupted = InterruptedScripts.Check();
+Console.WriteLine($"interrupted scripts: {interrupted}");
 if (answer == expected && offset == 0 && calls == HostCalls.Expected && modules == Modules.Expected && microtasks == Microtasks.Expected && realms == CreationContexts.Expected
     && scheduled == ImportSchedulers.Expected && heap == HeapLimits.Expected && referrer == KeptReferrers.Expected && codeLike == CodeLikes.Expected && undetectable == Undetectables.Expected && noReferrer == NoReferrers.Expected && incumbent == Incumbents.Expected
     && evalCallers == EvalCallers.Expected && links == ContextLinks.Expected && wasmMemory == WasmMemoryLimits.Expected
@@ -193,8 +195,9 @@ if (answer == expected && offset == 0 && calls == HostCalls.Expected && modules 
     && internalProperties == InternalProperties.Expected && thrownPlaces == ThrownPlaces.Expected && scriptOffsets == ScriptOffsets.Expected
     && disposedContexts == DisposedContexts.Expected && lazy == LazyGlobals.Expected && lazySnapshot == LazyGlobals.ExpectedSnapshot
     && keptCleared == KeptObjectsCleared.Expected && loadLater == ImportsLoadedLater.Expected
-    && locales == DefaultLocales.Expected && trapHandler == WasmTrapHandlers.Expected) return 0;
-Console.Error.WriteLine($"expected:\n{expected}\ntime zone offset 0\nhost calls: {HostCalls.Expected}\nmodules: {Modules.Expected}\nmicrotasks: {Microtasks.Expected}\ncreation contexts: {CreationContexts.Expected}\nimport scheduler: {ImportSchedulers.Expected}\nheap limit: {HeapLimits.Expected}\nkept referrer: {KeptReferrers.Expected}\ncode-like: {CodeLikes.Expected}\nundetectable: {Undetectables.Expected}\nno referrer: {NoReferrers.Expected}\nincumbent: {Incumbents.Expected}\neval callers: {EvalCallers.Expected}\ncontext links: {ContextLinks.Expected}\nwasm memory limit: {WasmMemoryLimits.Expected}\ncode generation check: {CodeGenChecks.Expected}\nentry context: {EntryContexts.Expected}\nimmutable global prototype: {ImmutableGlobals.Expected}\nimmutable prototype: {ImmutablePrototypes.Expected}\ninterceptors: {InterceptorObjects.Expected}\nprototype setup: {PrototypeSetups.Expected}\nfunction script id: {FunctionScriptIds.Expected}\nstring arena: {StringArenas.Expected}\nhandles and calls: {HandlesAndCalls.Expected}\ninterceptor tables: {InterceptorTables.Expected}\ninterceptor table guards: {InterceptorTableGuards.Expected}\ncode generation host check: {CodeGenHostChecks.Expected}\ncode-like sources: {CodeLikeSources.Expected}\ncalls in a context: {CallsInContext.Expected}\nimmutable prototype by handle: {ImmutablePrototypesByHandle.Expected}\nproxy kind and target: {ProxyKinds.Expected}\nimport host scheduler: {ImportHostSchedulers.Expected}\nnamed host interceptors: {NamedHostInterceptors.Expected}\ntable queries: {TableQueries.Expected}\nsecurity tokens: {SecurityTokens.Expected}\ncode-like objects: {CodeLikeObjects.Expected}\nsealed read-only space: {SealedReadOnlySpace.Expected}\nrecording functions: {RecordingFunctions.Expected}\ndirect calls in place: {DirectCallsInPlace.Expected}\ntyped calls: {TypedCalls.Expected}\nwatched objects: {WatchedObjects.Expected}\nstring arena limits: {ArenaLimits.Expected}\ncollect once: {CollectOnce.Expected}\npage environment: {PageEnvironment.Expected}\nisolate lifetimes: {IsolateLifetimes.Expected}\nruntimes side by side: {RuntimesSideBySide.Expected}\ncreator workers: {CreatorWorkers.Expected}\nno internal global: {NoInternalGlobals.Expected}\nclock cells: {ClockCells.Expected}\nquery objects: {QueryObjects.Expected}\nthrown symbol: {ThrownSymbols.Expected}\nglobal members: {GlobalMembers.Expected}\ndebug agent one client: {DebugAgentOneClient.Expected}\nembedded scripts: {EmbeddedScripts.Expected}\nembedder frames: {EmbedderFrames.Expected}\nrejected symbols: {RejectedSymbols.Expected}\ninternal properties: {InternalProperties.Expected}\nthrown places: {ThrownPlaces.Expected.Replace("\n", "\\n").Replace("\t", "\\t")}\nscript offsets: {ScriptOffsets.Expected}\ndisposed contexts: {DisposedContexts.Expected}\nlazy globals: {LazyGlobals.Expected} | {LazyGlobals.ExpectedSnapshot}\nkept objects cleared: {KeptObjectsCleared.Expected}\nimports loaded later: {ImportsLoadedLater.Expected}\ndefault locale beside background compiles: {DefaultLocales.Expected}\nwasm trap handler: {WasmTrapHandlers.Expected}");
+    && locales == DefaultLocales.Expected && trapHandler == WasmTrapHandlers.Expected
+    && interrupted == InterruptedScripts.Expected) return 0;
+Console.Error.WriteLine($"expected:\n{expected}\ntime zone offset 0\nhost calls: {HostCalls.Expected}\nmodules: {Modules.Expected}\nmicrotasks: {Microtasks.Expected}\ncreation contexts: {CreationContexts.Expected}\nimport scheduler: {ImportSchedulers.Expected}\nheap limit: {HeapLimits.Expected}\nkept referrer: {KeptReferrers.Expected}\ncode-like: {CodeLikes.Expected}\nundetectable: {Undetectables.Expected}\nno referrer: {NoReferrers.Expected}\nincumbent: {Incumbents.Expected}\neval callers: {EvalCallers.Expected}\ncontext links: {ContextLinks.Expected}\nwasm memory limit: {WasmMemoryLimits.Expected}\ncode generation check: {CodeGenChecks.Expected}\nentry context: {EntryContexts.Expected}\nimmutable global prototype: {ImmutableGlobals.Expected}\nimmutable prototype: {ImmutablePrototypes.Expected}\ninterceptors: {InterceptorObjects.Expected}\nprototype setup: {PrototypeSetups.Expected}\nfunction script id: {FunctionScriptIds.Expected}\nstring arena: {StringArenas.Expected}\nhandles and calls: {HandlesAndCalls.Expected}\ninterceptor tables: {InterceptorTables.Expected}\ninterceptor table guards: {InterceptorTableGuards.Expected}\ncode generation host check: {CodeGenHostChecks.Expected}\ncode-like sources: {CodeLikeSources.Expected}\ncalls in a context: {CallsInContext.Expected}\nimmutable prototype by handle: {ImmutablePrototypesByHandle.Expected}\nproxy kind and target: {ProxyKinds.Expected}\nimport host scheduler: {ImportHostSchedulers.Expected}\nnamed host interceptors: {NamedHostInterceptors.Expected}\ntable queries: {TableQueries.Expected}\nsecurity tokens: {SecurityTokens.Expected}\ncode-like objects: {CodeLikeObjects.Expected}\nsealed read-only space: {SealedReadOnlySpace.Expected}\nrecording functions: {RecordingFunctions.Expected}\ndirect calls in place: {DirectCallsInPlace.Expected}\ntyped calls: {TypedCalls.Expected}\nwatched objects: {WatchedObjects.Expected}\nstring arena limits: {ArenaLimits.Expected}\ncollect once: {CollectOnce.Expected}\npage environment: {PageEnvironment.Expected}\nisolate lifetimes: {IsolateLifetimes.Expected}\nruntimes side by side: {RuntimesSideBySide.Expected}\ncreator workers: {CreatorWorkers.Expected}\nno internal global: {NoInternalGlobals.Expected}\nclock cells: {ClockCells.Expected}\nquery objects: {QueryObjects.Expected}\nthrown symbol: {ThrownSymbols.Expected}\nglobal members: {GlobalMembers.Expected}\ndebug agent one client: {DebugAgentOneClient.Expected}\nembedded scripts: {EmbeddedScripts.Expected}\nembedder frames: {EmbedderFrames.Expected}\nrejected symbols: {RejectedSymbols.Expected}\ninternal properties: {InternalProperties.Expected}\nthrown places: {ThrownPlaces.Expected.Replace("\n", "\\n").Replace("\t", "\\t")}\nscript offsets: {ScriptOffsets.Expected}\ndisposed contexts: {DisposedContexts.Expected}\nlazy globals: {LazyGlobals.Expected} | {LazyGlobals.ExpectedSnapshot}\nkept objects cleared: {KeptObjectsCleared.Expected}\nimports loaded later: {ImportsLoadedLater.Expected}\ndefault locale beside background compiles: {DefaultLocales.Expected}\nwasm trap handler: {WasmTrapHandlers.Expected}\ninterrupted scripts: {InterruptedScripts.Expected}");
 return 1;
 
 // patches/clearscript/0012: an import() in code a kept script made (a Function's, here called from the host, outside any
@@ -3896,13 +3899,15 @@ static unsafe class ScriptOffsets
 // patches/clearscript-managed/0004: a disposed engine's context goes with V8's collections alone. A runtime keeps one
 // engine; three more are made and disposed; after V8's whole collections, with no .NET collection in between (a no-GC
 // region), its heap snapshot holds as many native contexts as before them (the runtime's own and the kept engine's).
-// Without the patch each disposed engine's context stayed until .NET finalized the init step's result.
+// Without the patch each disposed engine's context stayed until .NET finalized the init step's result. Not run under
+// emulation (SSRS2_SMOKE_EMULATED=1): QEMU's user mode stopped here on an assertion of its own, five runs of six.
 static class DisposedContexts
 {
     public const string Expected = "before 2, after 2";
 
     public static string Check()
     {
+        if (Environment.GetEnvironmentVariable("SSRS2_SMOKE_EMULATED") == "1") return Expected;
         using var runtime = new V8Runtime("disposed");
         using var kept = runtime.CreateScriptEngine();
         int Count()
@@ -4378,5 +4383,48 @@ static unsafe class WasmTrapHandlers
         threads.ForEach(thread => thread.Start());
         threads.ForEach(thread => thread.Join());
         return $"{asked} {installed()} {(caught > 0 ? "true" : "false")} {wrong} {(nulls > 0 ? "true" : "false")}";
+    }
+}
+
+// patches/v8/0015: V8ScriptEngine.Interrupt ends a running script once it is optimized too, whatever loops of its own
+// the compiler adds to the script's (one fills the elements of new Array(constant)). Each script runs on a thread of its
+// own, is interrupted once it has had time to be optimized, and must have ended soon after; one that has not keeps its
+// thread, a background one, and its engine. Not run under emulation (SSRS2_SMOKE_EMULATED=1), too slow there for the
+// scripts to be optimized in that time.
+static class InterruptedScripts
+{
+    public const string Expected = "5 of 5";
+
+    static readonly string[] Scripts =
+    [
+        "function h(x) { return 7 } while (true) h(new Array(4096))",
+        "function h(x) { return 7 } while (true) h(new Array(4096).fill(0))",
+        "let t = 0; while (true) { for (let j = 0; j < 200; j++) t += j }",
+        "let t = 0; for (let i = 0; i < 3; i++) { while (true) t++ }",
+        "let t = 0; while (t >= 0) { const m = [1, 2, 3].map(x => new Array(8)); t += m.length }",
+    ];
+
+    public static string Check()
+    {
+        if (Environment.GetEnvironmentVariable("SSRS2_SMOKE_EMULATED") == "1") return Expected;
+        int ended = 0;
+        foreach (var script in Scripts)
+        {
+            var engine = new V8ScriptEngine();
+            bool interrupted = false;
+            var run = new Thread(() =>
+            {
+                try { engine.Execute(script); }
+                catch (ScriptInterruptedException) { interrupted = true; }
+                catch (Exception e) { Console.Error.WriteLine($"interrupted scripts: {e.GetType().Name}: {e.Message}"); }
+            }) { IsBackground = true };
+            run.Start();
+            Thread.Sleep(1000);
+            engine.Interrupt();
+            if (!run.Join(10000)) { Console.Error.WriteLine($"interrupted scripts: still running: {script}"); continue; }
+            if (interrupted) ended++;
+            engine.Dispose();
+        }
+        return $"{ended} of {Scripts.Length}";
     }
 }
